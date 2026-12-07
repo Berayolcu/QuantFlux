@@ -1,0 +1,1819 @@
+/* ==========================================================================
+   QuantFlux BIST-100 Kriz Domino Haritası & Canlı Squarified Treemap
+   Modular Stylesheet — Supports dark, light, and sepia themes
+   ========================================================================== */
+
+/* Sidebar glowing badge for Kriz Domino Haritası */
+.domino-nav-badge {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #fff;
+    background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%);
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.45);
+    animation: dominoBadgePulse 2.4s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+@keyframes dominoBadgePulse {
+    0%, 100% {
+        box-shadow: 0 0 8px rgba(244, 63, 94, 0.4);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 16px rgba(245, 158, 11, 0.65);
+        transform: scale(1.04);
+    }
+}
+
+/* View Container Spacing */
+#view-domino {
+    gap: 18px;
+}
+
+.domino-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.domino-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.domino-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.domino-mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    background: rgba(6, 182, 212, 0.12);
+    color: #22d3ee;
+    transition: var(--transition);
+}
+
+.domino-mode-pill.is-crisis {
+    border-color: rgba(244, 63, 94, 0.45);
+    background: rgba(244, 63, 94, 0.14);
+    color: #fb7185;
+}
+
+.domino-mode-pill.is-rally {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+}
+
+.domino-mode-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+}
+
+.domino-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.domino-source-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-panel);
+    border: 1px solid var(--border-light);
+}
+
+/* ==========================================================================
+   Layer 1: Makro Kriz Komuta Çubuğu (Glassmorphism Console)
+   ========================================================================== */
+.domino-command-console {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border: 1px solid var(--border-light);
+    background: linear-gradient(145deg, rgba(24, 24, 27, 0.88) 0%, rgba(15, 23, 42, 0.78) 100%);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.domino-presets-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.domino-presets-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-right: 4px;
+}
+
+.domino-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.domino-preset-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(6, 182, 212, 0.5);
+    transform: translateY(-1px);
+}
+
+.domino-preset-btn.active {
+    background: linear-gradient(135deg, rgba(244, 63, 94, 0.24) 0%, rgba(245, 158, 11, 0.2) 100%);
+    border-color: rgba(244, 63, 94, 0.75);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(244, 63, 94, 0.28);
+}
+
+.domino-preset-btn.preset-rally.active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.26) 0%, rgba(6, 182, 212, 0.22) 100%);
+    border-color: rgba(16, 185, 129, 0.8);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.28);
+}
+
+.domino-reset-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(6, 182, 212, 0.38);
+    background: rgba(6, 182, 212, 0.1);
+    color: #22d3ee;
+    font-family: var(--font-main);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.domino-reset-btn:hover {
+    background: rgba(6, 182, 212, 0.2);
+    border-color: #22d3ee;
+    transform: translateY(-1px);
+}
+
+.domino-reset-btn.is-live-active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #34d399;
+}
+
+/* 4 Macro Sliders Grid */
+.domino-sliders-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.domino-slider-card {
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: rgba(9, 9, 11, 0.48);
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.2s ease;
+}
+
+.domino-slider-card.has-shock {
+    border-color: rgba(6, 182, 212, 0.45);
+}
+
+.domino-slider-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.domino-slider-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.domino-slider-val {
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+    min-width: 68px;
+    text-align: center;
+}
+
+.domino-slider-val.pos {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+}
+
+.domino-slider-val.neg {
+    background: rgba(244, 63, 94, 0.18);
+    color: #fb7185;
+}
+
+.domino-slider-val.warn {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+}
+
+.domino-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    outline: none;
+    cursor: pointer;
+}
+
+.domino-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #22d3ee;
+    border: 2px solid #09090b;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.domino-range::-webkit-slider-thumb:hover {
+    transform: scale(1.18);
+}
+
+.domino-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #22d3ee;
+    border: 2px solid #09090b;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+    cursor: pointer;
+}
+
+.domino-slider-bounds {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Filter & Legend Toolbar */
+.domino-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-light);
+}
+
+.domino-filter-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.domino-segmented {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 8px;
+    background: rgba(9, 9, 11, 0.55);
+    border: 1px solid var(--border-light);
+}
+
+.domino-seg-btn {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-main);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.domino-seg-btn.active {
+    background: rgba(6, 182, 212, 0.22);
+    color: #22d3ee;
+    box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.35);
+}
+
+.domino-search-box {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 220px;
+}
+
+.domino-search-box i {
+    position: absolute;
+    left: 10px;
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.domino-search-box input {
+    width: 100%;
+    padding: 6px 10px 6px 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    background: rgba(9, 9, 11, 0.5);
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 0.76rem;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.domino-search-box input:focus {
+    border-color: var(--color-cyan);
+}
+
+.domino-heat-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-heat-gradient {
+    width: 138px;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        #991b1b 0%,
+        #dc2626 22%,
+        #ea580c 38%,
+        #232938 50%,
+        #059669 65%,
+        #10b981 82%,
+        #22c55e 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   Layer 2: 4 Canlı Özet KPI Şeridi
+   ========================================================================== */
+.domino-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.domino-kpi-card {
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 112px;
+    position: relative;
+    overflow: hidden;
+}
+
+.domino-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.domino-kpi-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.domino-kpi-sub {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-index-impact-val {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 1.95rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+.domino-index-impact-val.is-pos {
+    color: #34d399;
+    text-shadow: 0 0 22px rgba(16, 185, 129, 0.42);
+}
+
+.domino-index-impact-val.is-neg {
+    color: #fb7185;
+    text-shadow: 0 0 22px rgba(244, 63, 94, 0.42);
+}
+
+.domino-index-impact-val.is-flat {
+    color: var(--text-primary);
+}
+
+.domino-index-arrow {
+    font-size: 1.2rem;
+}
+
+.domino-wave-mini {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Pos/Neg Dual Power Bar */
+.domino-ratio-numbers {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-ratio-pos {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #34d399;
+}
+
+.domino-ratio-mid {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.domino-ratio-neg {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #fb7185;
+}
+
+.domino-power-bar {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    display: flex;
+}
+
+.domino-power-seg {
+    height: 100%;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.domino-power-seg.pos {
+    background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+}
+
+.domino-power-seg.neu {
+    background: rgba(148, 163, 184, 0.35);
+}
+
+.domino-power-seg.neg {
+    background: linear-gradient(90deg, #f43f5e 0%, #991b1b 100%);
+}
+
+/* Clickable Pulse Chips (Top Losers / Winners) */
+.domino-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.domino-mover-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-family: var(--font-main);
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.domino-mover-chip:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.12);
+}
+
+.domino-mover-chip.loser {
+    background: rgba(244, 63, 94, 0.16);
+    border-color: rgba(244, 63, 94, 0.48);
+    color: #fda4af;
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.18);
+}
+
+.domino-mover-chip.winner {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.48);
+    color: #6ee7b7;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+}
+
+.domino-chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: dominoChipPulse 2s ease-in-out infinite;
+}
+
+@keyframes dominoChipPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+/* ==========================================================================
+   Layer 3: Ana Sahne — 100 Şirketlik Sektörel Squarified Treemap
+   ========================================================================== */
+.domino-stage-card {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.domino-stage-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.domino-stage-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.domino-stage-hint {
+    font-size: 0.73rem;
+    color: var(--text-muted);
+}
+
+.domino-treemap-shell {
+    position: relative;
+    width: 100%;
+    height: clamp(560px, 64vh, 740px);
+    min-height: 520px;
+    border-radius: 10px;
+    background: #0b0e14;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+    user-select: none;
+}
+
+#dominoTreemapCanvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* Sector Wrapper Box */
+.domino-sector-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: rgba(15, 23, 42, 0.55);
+    overflow: hidden;
+    border-radius: 4px;
+    transition: border-color 0.2s ease;
+}
+
+.domino-sector-box:hover {
+    border-color: rgba(34, 211, 238, 0.55);
+    z-index: 4;
+}
+
+.domino-sector-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    background: rgba(9, 11, 16, 0.88);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.domino-sector-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+}
+
+.domino-sector-avg {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.domino-sector-avg.pos { color: #34d399; }
+.domino-sector-avg.neg { color: #fb7185; }
+.domino-sector-avg.neu { color: #94a3b8; }
+
+/* Stock Treemap Tile */
+.domino-tile {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid rgba(9, 11, 16, 0.68);
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 3px;
+    overflow: hidden;
+    cursor: pointer;
+    transition:
+        background-color 0.28s ease,
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.16s ease,
+        border-color 0.16s ease;
+    will-change: transform;
+}
+
+.domino-tile:hover,
+.domino-tile.is-focused {
+    z-index: 30 !important;
+    transform: scale(1.045);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow:
+        0 0 0 1.5px rgba(255, 255, 255, 0.85),
+        0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.domino-tile.is-focused {
+    box-shadow:
+        0 0 0 2px #22d3ee,
+        0 0 22px rgba(34, 211, 238, 0.65),
+        0 10px 26px rgba(0, 0, 0, 0.6);
+}
+
+.domino-tile-ticker {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.08;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.domino-tile-pct {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.domino-tile-meta {
+    font-size: 0.62rem;
+    opacity: 0.84;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 96%;
+    margin-top: 2px;
+}
+
+.domino-tile-wave-tag {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 0.54rem;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.42);
+    color: rgba(255, 255, 255, 0.92);
+    letter-spacing: 0.03em;
+    pointer-events: none;
+}
+
+.domino-empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+/* Floating Glass Tooltip */
+.domino-tooltip {
+    position: fixed;
+    z-index: 2000;
+    pointer-events: none;
+    min-width: 245px;
+    max-width: 300px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(9, 11, 18, 0.96);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    color: #f4f4f5;
+    font-size: 0.76rem;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.domino-tooltip.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.domino-tt-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+}
+
+.domino-tt-ticker {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+.domino-tt-impact {
+    font-size: 0.92rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-tt-impact.pos { color: #34d399; }
+.domino-tt-impact.neg { color: #fb7185; }
+.domino-tt-impact.neu { color: #cbd5e1; }
+
+.domino-tt-name {
+    font-size: 0.72rem;
+    color: #a1a1aa;
+    margin-bottom: 8px;
+    line-height: 1.3;
+}
+
+.domino-tt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 10px;
+    padding: 7px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 7px;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-tt-kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.domino-tt-k { color: #94a3b8; }
+.domino-tt-v { font-weight: 700; color: #f8fafc; }
+
+.domino-tt-breakdown {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 7px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-tt-bcell {
+    padding: 4px 3px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.domino-tt-bcell span {
+    display: block;
+    font-size: 0.62rem;
+    color: #94a3b8;
+}
+
+.domino-tt-bcell strong {
+    font-size: 0.7rem;
+}
+
+.domino-tt-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+/* ==========================================================================
+   Layer 4: Sektörel Domino Bulaşma Şeridi (#dominoContagionStrip)
+   ========================================================================== */
+.domino-contagion-card {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.domino-contagion-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.domino-contagion-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.domino-contagion-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+    gap: 12px;
+}
+
+.domino-chain-card {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(9, 9, 11, 0.45);
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.domino-chain-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(244, 63, 94, 0.48);
+}
+
+.domino-chain-card.is-rally:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+}
+
+.domino-chain-flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.domino-chain-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-chain-node.neg {
+    background: rgba(244, 63, 94, 0.14);
+    border-color: rgba(244, 63, 94, 0.35);
+    color: #fda4af;
+}
+
+.domino-chain-node.pos {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+}
+
+.domino-chain-arrow {
+    color: var(--color-amber);
+    font-weight: 800;
+}
+
+.domino-chain-label {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    line-height: 1.35;
+}
+
+.domino-chain-meter {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.domino-chain-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f59e0b 0%, #f43f5e 100%);
+}
+
+.domino-chain-card.is-rally .domino-chain-meter-fill {
+    background: linear-gradient(90deg, #06b6d4 0%, #10b981 100%);
+}
+
+.domino-standby-banner {
+    grid-column: 1 / -1;
+    padding: 16px 18px;
+    border-radius: 10px;
+    border: 1px dashed rgba(6, 182, 212, 0.35);
+    background: rgba(6, 182, 212, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Light Theme Overrides
+   ========================================================================== */
+[data-theme="light"] .domino-command-console {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.94) 100%);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .domino-preset-btn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .domino-preset-btn:hover {
+    background: #e2e8f0;
+    border-color: #0284c7;
+}
+
+[data-theme="light"] .domino-preset-btn.active {
+    background: linear-gradient(135deg, #e11d48 0%, #ea580c 100%);
+    border-color: #be123c;
+    color: #fff;
+}
+
+[data-theme="light"] .domino-preset-btn.preset-rally.active {
+    background: linear-gradient(135deg, #059669 0%, #0284c7 100%);
+    border-color: #047857;
+    color: #fff;
+}
+
+[data-theme="light"] .domino-reset-btn {
+    background: rgba(2, 132, 199, 0.08);
+    border-color: rgba(2, 132, 199, 0.35);
+    color: #0369a1;
+}
+
+[data-theme="light"] .domino-reset-btn.is-live-active {
+    background: rgba(5, 150, 105, 0.1);
+    border-color: rgba(5, 150, 105, 0.4);
+    color: #047857;
+}
+
+[data-theme="light"] .domino-mode-pill {
+    background: rgba(2, 132, 199, 0.1);
+    border-color: rgba(2, 132, 199, 0.35);
+    color: #0369a1;
+}
+
+[data-theme="light"] .domino-mode-pill.is-crisis {
+    background: rgba(225, 29, 72, 0.1);
+    border-color: rgba(225, 29, 72, 0.4);
+    color: #be123c;
+}
+
+[data-theme="light"] .domino-mode-pill.is-rally {
+    background: rgba(5, 150, 105, 0.1);
+    border-color: rgba(5, 150, 105, 0.4);
+    color: #047857;
+}
+
+[data-theme="light"] .domino-slider-card,
+[data-theme="light"] .domino-segmented,
+[data-theme="light"] .domino-search-box input,
+[data-theme="light"] .domino-chain-card {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .domino-range {
+    background: #cbd5e1;
+}
+
+[data-theme="light"] .domino-range::-webkit-slider-thumb {
+    border-color: #fff;
+    background: #0284c7;
+}
+
+[data-theme="light"] .domino-slider-val {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+[data-theme="light"] .domino-slider-val.pos { background: rgba(5, 150, 105, 0.14); color: #047857; }
+[data-theme="light"] .domino-slider-val.neg { background: rgba(225, 29, 72, 0.14); color: #be123c; }
+[data-theme="light"] .domino-slider-val.warn { background: rgba(217, 119, 6, 0.15); color: #b45309; }
+
+[data-theme="light"] .domino-seg-btn.active {
+    background: #0284c7;
+    color: #fff;
+    box-shadow: none;
+}
+
+[data-theme="light"] .domino-index-impact-val.is-pos,
+[data-theme="light"] .domino-ratio-pos { color: #047857; text-shadow: none; }
+[data-theme="light"] .domino-index-impact-val.is-neg,
+[data-theme="light"] .domino-ratio-neg { color: #be123c; text-shadow: none; }
+
+[data-theme="light"] .domino-mover-chip.loser {
+    background: rgba(225, 29, 72, 0.1);
+    border-color: rgba(225, 29, 72, 0.35);
+    color: #be123c;
+}
+
+[data-theme="light"] .domino-mover-chip.winner {
+    background: rgba(5, 150, 105, 0.1);
+    border-color: rgba(5, 150, 105, 0.35);
+    color: #047857;
+}
+
+[data-theme="light"] .domino-treemap-shell {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .domino-sector-box {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+[data-theme="light"] .domino-sector-head {
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #cbd5e1;
+    color: #1e293b;
+}
+
+[data-theme="light"] .domino-sector-avg.pos { color: #047857; }
+[data-theme="light"] .domino-sector-avg.neg { color: #be123c; }
+[data-theme="light"] .domino-sector-avg.neu { color: #475569; }
+
+[data-theme="light"] .domino-tile {
+    border-color: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="light"] .domino-chain-node {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+[data-theme="light"] .domino-chain-node.neg {
+    background: rgba(225, 29, 72, 0.12);
+    border-color: rgba(225, 29, 72, 0.35);
+    color: #be123c;
+}
+
+[data-theme="light"] .domino-chain-node.pos {
+    background: rgba(5, 150, 105, 0.12);
+    border-color: rgba(5, 150, 105, 0.35);
+    color: #047857;
+}
+
+/* ==========================================================================
+   Sepia Theme Overrides
+   ========================================================================== */
+[data-theme="sepia"] .domino-command-console {
+    background: linear-gradient(145deg, rgba(253, 246, 227, 0.96) 0%, rgba(238, 229, 205, 0.94) 100%);
+    box-shadow: 0 8px 24px rgba(76, 58, 33, 0.1);
+}
+
+[data-theme="sepia"] .domino-preset-btn,
+[data-theme="sepia"] .domino-slider-card,
+[data-theme="sepia"] .domino-segmented,
+[data-theme="sepia"] .domino-search-box input,
+[data-theme="sepia"] .domino-chain-card {
+    background: #fdf6e3;
+    border-color: #d8cbb0;
+    color: #4c3a21;
+}
+
+[data-theme="sepia"] .domino-preset-btn.active {
+    background: linear-gradient(135deg, #be123c 0%, #c2410c 100%);
+    border-color: #9f1239;
+    color: #fff;
+}
+
+[data-theme="sepia"] .domino-preset-btn.preset-rally.active {
+    background: linear-gradient(135deg, #047857 0%, #0e7490 100%);
+    border-color: #065f46;
+    color: #fff;
+}
+
+[data-theme="sepia"] .domino-range {
+    background: #d8cbb0;
+}
+
+[data-theme="sepia"] .domino-seg-btn.active {
+    background: #b45309;
+    color: #fff;
+    box-shadow: none;
+}
+
+[data-theme="sepia"] .domino-mode-pill {
+    background: rgba(180, 83, 9, 0.12);
+    border-color: rgba(180, 83, 9, 0.35);
+    color: #92400e;
+}
+
+[data-theme="sepia"] .domino-mode-pill.is-crisis {
+    background: rgba(190, 18, 60, 0.12);
+    border-color: rgba(190, 18, 60, 0.4);
+    color: #9f1239;
+}
+
+[data-theme="sepia"] .domino-mode-pill.is-rally {
+    background: rgba(4, 120, 87, 0.12);
+    border-color: rgba(4, 120, 87, 0.4);
+    color: #065f46;
+}
+
+[data-theme="sepia"] .domino-index-impact-val.is-pos,
+[data-theme="sepia"] .domino-ratio-pos { color: #065f46; text-shadow: none; }
+[data-theme="sepia"] .domino-index-impact-val.is-neg,
+[data-theme="sepia"] .domino-ratio-neg { color: #9f1239; text-shadow: none; }
+
+[data-theme="sepia"] .domino-mover-chip.loser {
+    background: rgba(190, 18, 60, 0.12);
+    border-color: rgba(190, 18, 60, 0.35);
+    color: #9f1239;
+}
+
+[data-theme="sepia"] .domino-mover-chip.winner {
+    background: rgba(4, 120, 87, 0.12);
+    border-color: rgba(4, 120, 87, 0.35);
+    color: #065f46;
+}
+
+[data-theme="sepia"] .domino-treemap-shell {
+    background: #e8dec8;
+    border-color: #c9b999;
+}
+
+[data-theme="sepia"] .domino-sector-box {
+    background: #f4ecd8;
+    border-color: #bfa982;
+}
+
+[data-theme="sepia"] .domino-sector-head {
+    background: rgba(253, 246, 227, 0.95);
+    border-bottom-color: #d8cbb0;
+    color: #4c3a21;
+}
+
+[data-theme="sepia"] .domino-tile {
+    border-color: rgba(244, 236, 216, 0.72);
+}
+
+[data-theme="sepia"] .domino-chain-node {
+    background: #eee5cd;
+    border-color: #d8cbb0;
+    color: #4c3a21;
+}
+
+[data-theme="sepia"] .domino-chain-node.neg {
+    background: rgba(190, 18, 60, 0.12);
+    border-color: rgba(190, 18, 60, 0.35);
+    color: #9f1239;
+}
+
+[data-theme="sepia"] .domino-chain-node.pos {
+    background: rgba(4, 120, 87, 0.12);
+    border-color: rgba(4, 120, 87, 0.35);
+    color: #065f46;
+}
+
+/* ==========================================================================
+   Wave 1 & Wave 2 Domino Shock Animations + Top-3 Rings + Replay Button
+   ========================================================================== */
+.domino-stage-head-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.domino-replay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 7px;
+    border: 1px solid rgba(245, 158, 11, 0.48);
+    background: rgba(245, 158, 11, 0.13);
+    color: #fbbf24;
+    font-family: var(--font-main);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+
+.domino-replay-btn:hover {
+    background: rgba(245, 158, 11, 0.24);
+    border-color: #fbbf24;
+    transform: translateY(-1px);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+}
+
+.domino-replay-btn.is-playing {
+    border-color: rgba(244, 63, 94, 0.72);
+    background: rgba(244, 63, 94, 0.2);
+    color: #fda4af;
+}
+
+/* Wave 1: Primary direct shock (0ms - 250ms) */
+@keyframes dominoWave1Shock {
+    0% {
+        filter: brightness(1);
+        box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0);
+    }
+    40% {
+        filter: brightness(1.42) saturate(1.22);
+        box-shadow:
+            inset 0 0 0 2px rgba(255, 255, 255, 0.92),
+            0 0 18px rgba(244, 63, 94, 0.72);
+        transform: scale(1.03);
+    }
+    100% {
+        filter: brightness(1);
+        box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0);
+        transform: scale(1);
+    }
+}
+
+/* Wave 2: Delayed secondary domino contagion (260ms - 550ms) */
+@keyframes dominoWave2Contagion {
+    0% {
+        filter: brightness(1);
+        box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0);
+    }
+    45% {
+        filter: brightness(1.34) saturate(1.18);
+        box-shadow:
+            inset 0 0 0 2px rgba(251, 191, 36, 0.95),
+            0 0 16px rgba(245, 158, 11, 0.65);
+        transform: scale(1.028);
+    }
+    100% {
+        filter: brightness(1);
+        box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0);
+        transform: scale(1);
+    }
+}
+
+.domino-tile.domino-wave-1 {
+    z-index: 12;
+    animation: dominoWave1Shock 250ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.domino-tile.domino-wave-2 {
+    z-index: 11;
+    animation: dominoWave2Contagion 290ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+/* Top 3 Losers & Top 3 Winners Persistent Marker Halos */
+@keyframes dominoLoserPulseRing {
+    0%, 100% {
+        box-shadow: inset 0 0 0 2px rgba(251, 113, 133, 0.92), 0 0 10px rgba(244, 63, 94, 0.45);
+    }
+    50% {
+        box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.95), 0 0 18px rgba(244, 63, 94, 0.85);
+    }
+}
+
+@keyframes dominoWinnerGlowRing {
+    0%, 100% {
+        box-shadow: inset 0 0 0 2px rgba(110, 231, 183, 0.9), 0 0 10px rgba(16, 185, 129, 0.42);
+    }
+    50% {
+        box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 0 18px rgba(52, 211, 153, 0.82);
+    }
+}
+
+.domino-tile.domino-top-loser-ring {
+    z-index: 8;
+    animation: dominoLoserPulseRing 2.1s ease-in-out infinite;
+}
+
+.domino-tile.domino-top-winner-ring {
+    z-index: 8;
+    animation: dominoWinnerGlowRing 2.3s ease-in-out infinite;
+}
+
+/* If a top-3 tile is simultaneously playing wave animation, run wave first then halo */
+.domino-tile.domino-top-loser-ring.domino-wave-1 {
+    animation:
+        dominoWave1Shock 250ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both,
+        dominoLoserPulseRing 2.1s ease-in-out 280ms infinite;
+}
+
+.domino-tile.domino-top-loser-ring.domino-wave-2 {
+    animation:
+        dominoWave2Contagion 290ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both,
+        dominoLoserPulseRing 2.1s ease-in-out 560ms infinite;
+}
+
+/* Enhanced Tooltip 4-Component Mini Bars */
+.domino-tt-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.domino-tt-bar-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 48px;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-tt-bar-lbl {
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.domino-tt-bar-track {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.domino-tt-bar-center {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.domino-tt-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+}
+
+.domino-tt-bar-fill.pos {
+    left: 50%;
+    background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+}
+
+.domino-tt-bar-fill.neg {
+    right: 50%;
+    background: linear-gradient(270deg, #f43f5e 0%, #fb7185 100%);
+}
+
+.domino-tt-bar-num {
+    text-align: right;
+    font-weight: 700;
+}
+
+.domino-tt-bar-num.pos { color: #34d399; }
+.domino-tt-bar-num.neg { color: #fb7185; }
+.domino-tt-bar-num.neu { color: #94a3b8; }
+
+/* ==========================================================================
+   Hisse Karar Kartı (Interactive Click-to-Inspect Drawer below Treemap)
+   ========================================================================== */
+.domino-decision-card {
+    display: none;
+    margin-top: 4px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(34, 211, 238, 0.38);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(24, 24, 27, 0.92) 100%);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    animation: dominoDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.domino-decision-card.open {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+@keyframes dominoDrawerIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.domino-dc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.domino-dc-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.domino-dc-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.domino-dc-ticker {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+.domino-dc-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(6, 182, 212, 0.14);
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    color: #22d3ee;
+}
+
+.domino-dc-pill.wave1 {
+    background: rgba(244, 63, 94, 0.16);
+    border-color: rgba(244, 63, 94, 0.42);
+    color: #fda4af;
+}
+
+.domino-dc-pill.wave2 {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.42);
+    color: #fcd34d;
+}
+
+.domino-dc-pill.defensive {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.42);
+    color: #6ee7b7;
+}
+
+.domino-dc-subtitle {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.domino-dc-close {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border-light);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    font-size: 1rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+
+.domino-dc-close:hover {
+    color: var(--text-primary);
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(244, 63, 94, 0.45);
+}
+
+.domino-dc-body {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.15fr) auto;
+    align-items: center;
+    gap: 16px;
+}
+
+.domino-dc-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.domino-dc-metric {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: rgba(9, 9, 11, 0.46);
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.domino-dc-metric span {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.domino-dc-metric strong {
+    font-size: 0.96rem;
+    font-weight: 800;
+}
+
+.domino-dc-metric strong.pos { color: #34d399; }
+.domino-dc-metric strong.neg { color: #fb7185; }
+.domino-dc-metric strong.neu { color: var(--text-primary); }
+
+.domino-dc-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: rgba(9, 9, 11, 0.36);
+    border: 1px solid var(--border-light);
+}
+
+.domino-dc-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 220px;
+}
+
+.domino-dc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-family: var(--font-main);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+
+.domino-dc-btn-primary {
+    border: 1px solid rgba(6, 182, 212, 0.65);
+    background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+    color: #061019;
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
+}
+
+.domino-dc-btn-primary:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.domino-dc-btn-copilot {
+    border: 1px solid rgba(139, 92, 246, 0.55);
+    background: rgba(99, 102, 241, 0.16);
+    color: #c4b5fd;
+}
+
+.domino-dc-btn-copilot:hover {
+    background: rgba(99, 102, 241, 0.28);
+    border-color: #a78bfa;
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+/* Light & Sepia Overrides for Replay Button & Decision Card */
+[data-theme="light"] .domino-replay-btn {
+    background: rgba(217, 119, 6, 0.1);
+    border-color: rgba(217, 119, 6, 0.45);
+    color: #b45309;
+}
+
+[data-theme="light"] .domino-decision-card {
+    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+    border-color: rgba(2, 132, 199, 0.4);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .domino-dc-metric,
+[data-theme="light"] .domino-dc-bars {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+[data-theme="light"] .domino-dc-metric strong.pos { color: #047857; }
+[data-theme="light"] .domino-dc-metric strong.neg { color: #be123c; }
+[data-theme="light"] .domino-dc-btn-copilot {
+    background: rgba(79, 70, 229, 0.1);
+    border-color: rgba(79, 70, 229, 0.4);
+    color: #4338ca;
+}
+[data-theme="light"] .domino-dc-btn-copilot:hover {
+    background: #4f46e5;
+    color: #fff;
+}
+
+[data-theme="sepia"] .domino-replay-btn {
+    background: rgba(180, 83, 9, 0.12);
+    border-color: rgba(180, 83, 9, 0.45);
+    color: #92400e;
+}
+
+[data-theme="sepia"] .domino-decision-card {
+    background: linear-gradient(135deg, #fdf6e3 0%, #f4ecd8 100%);
+    border-color: #bfa982;
+    box-shadow: 0 10px 24px rgba(76, 58, 33, 0.1);
+}
+
+[data-theme="sepia"] .domino-dc-metric,
+[data-theme="sepia"] .domino-dc-bars {
+    background: #eee5cd;
+    border-color: #d8cbb0;
+}
+
+[data-theme="sepia"] .domino-dc-metric strong.pos { color: #065f46; }
+[data-theme="sepia"] .domino-dc-metric strong.neg { color: #9f1239; }
+[data-theme="sepia"] .domino-dc-btn-copilot {
+    background: rgba(146, 64, 14, 0.12);
+    border-color: rgba(146, 64, 14, 0.42);
+    color: #7c2d12;
+}
+[data-theme="sepia"] .domino-dc-btn-copilot:hover {
+    background: #92400e;
+    color: #fff;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 1280px) {
+    .domino-sliders-grid,
+    .domino-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .domino-dc-body {
+        grid-template-columns: 1fr;
+    }
+
+    .domino-dc-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 768px) {
+    .domino-sliders-grid,
+    .domino-kpi-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .domino-reset-btn {
+        margin-left: 0;
+    }
+
+    .domino-treemap-shell {
+        height: 520px;
+        min-height: 480px;
+    }
+}

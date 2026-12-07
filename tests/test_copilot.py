@@ -589,3 +589,65 @@ def test_copilot_gemini_25_to_20_fallback_on_primary_error(client, monkeypatch):
     assert any("gemini-2.5-flash" in u for u in called_urls)
     assert any("gemini-2.0-flash" in u for u in called_urls)
     assert body["eval_meta"]["faithfulness_check"] == "VERIFIED"
+
+
+def test_copilot_gemini_uses_x_goog_api_key_header_and_supports_aq_keys(client, monkeypatch):
+    copilot_mod.clear_copilot_context_cache()
+    captured_requests = []
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    fake_aq_key = "AQ.test_dummy_key_value_not_real"
+
+    def _fake_urlopen(req, timeout=20):
+        captured_requests.append((req.full_url, dict(req.header_items())))
+        if "generativelanguage.googleapis.com" in req.full_url:
+            raise urllib.error.HTTPError(
+                req.full_url, 400, "Bad Request", hdrs=None, fp=io.BytesIO(b"{}")
+            )
+        resp_body = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": "internal reasoning", "thought": True},
+                            {"text": "THYAO verileri doğrulandı."},
+                        ]
+                    }
+                }
+            ]
+        }
+        return _FakeResp(json.dumps(resp_body).encode("utf-8"))
+
+    monkeypatch.setenv("GEMINI_API_KEY", fake_aq_key)
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(copilot_mod.urllib.request, "urlopen", _fake_urlopen)
+
+    res = client.post(
+        "/api/copilot/chat",
+        json={"ticker": "THYAO", "message": "THYAO özeti"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["mode"] == "gemini_grounded"
+    assert body["eval_meta"]["engine_mode"] == "llm_gemini"
+    assert body["reply"] == "THYAO verileri doğrulandı."
+    assert len(captured_requests) == 2
+
+    # First attempt: official Gemini Developer API with x-goog-api-key header (never ?key= in URL)
+    url0, hdrs0 = captured_requests[0]
+    assert url0 == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    assert "?key=" not in url0
+    assert {k.lower(): v for k, v in hdrs0.items()}.get("x-goog-api-key") == fake_aq_key
+
+    # Second attempt: automatic Vertex AI Express fallback for AQ. keys on 400/401/403
+    url1, hdrs1 = captured_requests[1]
+    assert url1 == "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"
+    assert "?key=" not in url1
+    assert {k.lower(): v for k, v in hdrs1.items()}.get("x-goog-api-key") == fake_aq_key

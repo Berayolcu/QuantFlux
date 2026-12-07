@@ -60,6 +60,10 @@ _CONTEXT_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
 
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 FALLBACK_GEMINI_MODEL = "gemini-2.0-flash"
+EXTRA_GEMINI_FALLBACK_MODELS: Tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+)
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 SUPPORTED_COPILOT_TOOLS: List[str] = [
     "custom_stress",
@@ -477,16 +481,43 @@ def verify_response_grounding(reply: str, context: Dict[str, Any]) -> Dict[str, 
     return audit_copilot_response(reply=reply, contexts=contexts_list)
 
 
+def _extract_gemini_text(parsed: Dict[str, Any]) -> str:
+    """Extracts visible assistant text from a Gemini `generateContent` JSON payload."""
+    candidates = parsed.get("candidates") or []
+    if not candidates:
+        return ""
+    parts = candidates[0].get("content", {}).get("parts") or []
+    visible_chunks = [
+        str(p.get("text", ""))
+        for p in parts
+        if isinstance(p, dict) and p.get("text") and not p.get("thought")
+    ]
+    text = "".join(visible_chunks).strip()
+    if text:
+        return text
+    return "".join(
+        str(p.get("text", ""))
+        for p in parts
+        if isinstance(p, dict) and p.get("text")
+    ).strip()
+
+
 def _call_gemini(
     question: str,
     context: Dict[str, Any],
     api_key: str,
     history: Optional[List[Dict[str, str]]] = None,
 ) -> Optional[str]:
+    clean_key = (api_key or "").strip()
+    if not clean_key:
+        return None
+
     primary_model = (os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
-    models_to_try: List[str] = [primary_model]
-    if primary_model != FALLBACK_GEMINI_MODEL:
-        models_to_try.append(FALLBACK_GEMINI_MODEL)
+    if primary_model == DEFAULT_GEMINI_MODEL:
+        candidate_models = [primary_model, FALLBACK_GEMINI_MODEL, *EXTRA_GEMINI_FALLBACK_MODELS]
+    else:
+        candidate_models = [primary_model, *EXTRA_GEMINI_FALLBACK_MODELS, FALLBACK_GEMINI_MODEL]
+    models_to_try: List[str] = list(dict.fromkeys(m for m in candidate_models if m))
 
     system_payload = (
         f"{SYSTEM_GUARDRAIL_PROMPT}\n\n"
@@ -500,31 +531,45 @@ def _call_gemini(
     contents.append({"role": "user", "parts": [{"text": question}]})
 
     body = {
-        "system_instruction": {"parts": [{"text": system_payload}]},
+        "systemInstruction": {"parts": [{"text": system_payload}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900},
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1500},
     }
     encoded_body = json.dumps(body).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": clean_key,
+    }
+    is_aq_key = clean_key.startswith("AQ.")
 
     for model in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        req = urllib.request.Request(
-            url,
-            data=encoded_body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                parsed = json.loads(resp.read().decode("utf-8"))
-            candidates = parsed.get("candidates") or []
-            if candidates:
-                parts = candidates[0].get("content", {}).get("parts", [])
-                text = "".join(p.get("text", "") for p in parts).strip()
+        endpoints = [
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        ]
+        if is_aq_key:
+            endpoints.append(
+                f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
+            )
+
+        for idx, url in enumerate(endpoints):
+            req = urllib.request.Request(
+                url,
+                data=encoded_body,
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                text = _extract_gemini_text(parsed)
                 if text:
                     return text
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
-            continue
+            except urllib.error.HTTPError as exc:
+                if idx == 0 and len(endpoints) > 1 and exc.code in (400, 401, 403):
+                    continue
+                break
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+                break
     return None
 
 
@@ -1647,11 +1692,20 @@ def copilot_status() -> Dict[str, Any]:
     with _CACHE_LOCK:
         cache_size = len(_CONTEXT_CACHE)
 
+    if engine_mode == "llm_gemini":
+        fallback_model = (
+            FALLBACK_GEMINI_MODEL
+            if active_model == DEFAULT_GEMINI_MODEL
+            else next((m for m in EXTRA_GEMINI_FALLBACK_MODELS if m != active_model), FALLBACK_GEMINI_MODEL)
+        )
+    else:
+        fallback_model = "quantflux-deterministic-v4"
+
     return {
         "status": "online",
         "engine_mode": engine_mode,
         "active_model": active_model,
-        "fallback_model": FALLBACK_GEMINI_MODEL if engine_mode == "llm_gemini" else "quantflux-deterministic-v4",
+        "fallback_model": fallback_model,
         "llm_configured": bool(gemini_key or openai_key),
         "supported_tools": list(SUPPORTED_COPILOT_TOOLS),
         "bist100_coverage": len(BIST_100_UNIVERSE),

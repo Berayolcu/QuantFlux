@@ -13,7 +13,7 @@ from backend.env_loader import load_project_dotenv
 # Automatically load project-root `.env` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, etc.) on startup
 load_project_dotenv()
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -68,6 +68,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def revalidate_frontend_assets(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path.lower()
+    if path == "/" or path.endswith((".html", ".css", ".js")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 # Mount API Routers BEFORE StaticFiles
 app.include_router(financials_router)

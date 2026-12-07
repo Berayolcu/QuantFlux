@@ -4,10 +4,13 @@ Provides live KPI calculations, valuation multiples (F/K, PD/DD, FD/FAVÖK, Cari
 and annualized balance sheet items for the Overview dashboard.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Literal, Optional
+import math
 import os
+import re
 
 from backend.company_data import (
     COMPANY_META,
@@ -347,6 +350,290 @@ def reset_model_config_endpoint(db: Session = Depends(get_db)) -> Dict[str, Any]
         "message": "Model konfigürasyonu varsayılan fabrika ayarlarına sıfırlandı.",
         "config": resetted
     }
+
+
+class DominoShockRequest(BaseModel):
+    """BIST-100 Kriz Domino & Sektörel Bulaşma simülasyonu güvenli girdi şeması."""
+
+    fx_shock_pct: float = Field(
+        0.0,
+        ge=-30.0,
+        le=60.0,
+        description="USD/TRY Kur Şoku (%) [-30, +60]",
+    )
+    interest_shock_bps: float = Field(
+        0.0,
+        ge=-1000.0,
+        le=1500.0,
+        description="Politika Faizi Şoku (bps) [-1000, +1500]",
+    )
+    energy_shock_pct: float = Field(
+        0.0,
+        ge=-40.0,
+        le=80.0,
+        description="Enerji / Petrol Fiyat Şoku (%) [-40, +80]",
+    )
+    demand_shock_pct: float = Field(
+        0.0,
+        ge=-40.0,
+        le=30.0,
+        description="İç Talep / Büyüme Şoku (%) [-40, +30]",
+    )
+    scenario_name: Optional[str] = Field(
+        None,
+        max_length=120,
+        description="Opsiyonel senaryo adı",
+    )
+    preset_id: Optional[str] = Field(
+        None,
+        max_length=64,
+        description="Opsiyonel hazır kriz senaryosu kimliği (örn: energy_crisis, stagflation)",
+    )
+
+    @field_validator("fx_shock_pct", "interest_shock_bps", "energy_shock_pct", "demand_shock_pct")
+    @classmethod
+    def validate_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Şok parametresi sonlu (finite) bir sayı olmalıdır.")
+        return value
+
+
+@router.get("/domino-map/presets", summary="BIST-100 Domino Kriz Senaryosu Hazır Paketleri")
+def get_domino_map_presets() -> Dict[str, Any]:
+    """BIST-100 Kriz Domino & Bulaşma motoru için 5 hazır makro şok senaryosunu döndürür."""
+    from backend.domino_engine import get_domino_presets
+
+    presets = get_domino_presets()
+    return {
+        "count": len(presets),
+        "presets": presets,
+    }
+
+
+@router.post("/domino-map", summary="BIST-100 2 Dalgalı Makro Şok ve Domino Bulaşma Simülasyonu")
+def run_domino_map_simulation(
+    payload: DominoShockRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    Tam 100 BIST-100 şirketi üzerinde 1. dalga doğrudan makro şok ve 2. dalga
+    sektörler arası domino bulaşma (contagion) simülasyonunu çalıştırır.
+    """
+    from backend.domino_engine import DOMINO_PRESETS_BY_ID, simulate_domino_shock
+
+    fx = payload.fx_shock_pct
+    rate = payload.interest_shock_bps
+    energy = payload.energy_shock_pct
+    demand = payload.demand_shock_pct
+    scenario_name = payload.scenario_name
+
+    if payload.preset_id:
+        preset = DOMINO_PRESETS_BY_ID.get(payload.preset_id)
+        if not preset:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Geçersiz preset_id: '{payload.preset_id}'. Geçerli değerler: {sorted(DOMINO_PRESETS_BY_ID.keys())}",
+            )
+        fx = float(preset["fx_shock_pct"])
+        rate = float(preset["interest_shock_bps"])
+        energy = float(preset["energy_shock_pct"])
+        demand = float(preset["demand_shock_pct"])
+        if not scenario_name:
+            scenario_name = preset["name"]
+
+    return simulate_domino_shock(
+        fx_shock_pct=fx,
+        interest_shock_bps=rate,
+        energy_shock_pct=energy,
+        demand_shock_pct=demand,
+        scenario_name=scenario_name,
+        db=db,
+    )
+
+
+_BOARDROOM_TICKER_RE = re.compile(r"^[A-Z0-9]{3,8}$")
+
+
+class BoardroomRequest(BaseModel):
+    """Çoklu Ajanlı Yatırım Kurulu (Multi-Agent Boardroom) opsiyonel girdi şeması."""
+
+    custom_question: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="Kurula yöneltilecek opsiyonel özel soru (örn: 'Dolar %30 artarsa kurul kararı ne olur?')",
+    )
+    fx_shock_pct: Optional[float] = Field(
+        None,
+        ge=-50.0,
+        le=150.0,
+        description="Opsiyonel USD/TRY Kur Şoku (%)",
+    )
+    interest_shock_bps: Optional[float] = Field(
+        None,
+        ge=-2000.0,
+        le=5000.0,
+        description="Opsiyonel Politika Faizi Şoku (bps)",
+    )
+    demand_shock_pct: Optional[float] = Field(
+        None,
+        ge=-80.0,
+        le=80.0,
+        description="Opsiyonel Talep / Hasılat Şoku (% — negatif değer daralma ifade eder, örn. -20)",
+    )
+    use_llm: bool = Field(
+        True,
+        description="GEMINI_API_KEY mevcutsa hibrit LLM tartışması kullanılsın mı (False: saf deterministik)",
+    )
+
+    @field_validator("fx_shock_pct", "interest_shock_bps", "demand_shock_pct")
+    @classmethod
+    def validate_finite_optional(cls, value: Optional[float]) -> Optional[float]:
+        if value is not None and not math.isfinite(value):
+            raise ValueError("Şok parametresi sonlu (finite) bir sayı olmalıdır.")
+        return value
+
+
+@router.post("/boardroom/{ticker}", summary="Çoklu Ajanlı Yatırım Kurulu (Multi-Agent Boardroom)")
+def run_terminal_boardroom(
+    ticker: str,
+    payload: Optional[BoardroomRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    Seçilen BIST hissesi için 3 uzman ajanın (Değer & Büyüme Analisti, Risk & Stres Direktörü,
+    Baş Stratejist & EvalOps Hakemi) 5 turluk tartışma yürütüp EvalOps hakemliğinde kurumsal
+    karar destek kanaati ürettiği Yatırım Kurulu motorunu çalıştırır.
+    """
+    clean_ticker = (ticker or "").strip().upper()
+    if not _BOARDROOM_TICKER_RE.fullmatch(clean_ticker):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Geçersiz BIST hisse kodu: '{ticker}'. "
+                "Kod yalnızca büyük harf/rakam ve 3-8 karakter uzunluğunda olmalıdır (^[A-Z0-9]{3,8}$)."
+            ),
+        )
+
+    req = payload or BoardroomRequest()
+    from backend.boardroom_engine import run_boardroom_session
+
+    return run_boardroom_session(
+        ticker=clean_ticker,
+        db=db,
+        custom_question=req.custom_question,
+        fx_shock_pct=req.fx_shock_pct,
+        interest_shock_bps=req.interest_shock_bps,
+        demand_shock_pct=req.demand_shock_pct,
+        use_llm=req.use_llm,
+    )
+
+
+class TimeMachineAllocationItem(BaseModel):
+    """BIST Zaman Makinesi tekil hisse tahsis kalemi."""
+
+    ticker: str = Field(
+        ...,
+        min_length=1,
+        max_length=16,
+        description="BIST hisse kodu (örn: THYAO, PGSUS)",
+    )
+    weight_pct: float = Field(
+        ...,
+        gt=0.0,
+        description="Pozitif ağırlık değeri (toplam 100'den farklıysa otomatik 100.0'a normalize edilir)",
+    )
+
+    @field_validator("ticker")
+    @classmethod
+    def validate_ticker(cls, value: str) -> str:
+        cleaned = (value or "").strip().upper()
+        if cleaned.endswith(".IS"):
+            cleaned = cleaned[:-3]
+        if cleaned.startswith("^"):
+            cleaned = cleaned[1:]
+        if not cleaned or not _BOARDROOM_TICKER_RE.fullmatch(cleaned):
+            raise ValueError(
+                f"Geçersiz BIST hisse kodu: '{value}'. 3-8 karakter alfanümerik kod girin (örn: THYAO)."
+            )
+        return cleaned
+
+    @field_validator("weight_pct")
+    @classmethod
+    def validate_weight_finite(cls, value: float) -> float:
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError("Hisse ağırlığı pozitif ve sonlu bir sayı olmalıdır.")
+        return value
+
+
+class TimeMachineRequest(BaseModel):
+    """BIST Zaman Makinesi (Time Machine) portföy yarışı backtest istek şeması."""
+
+    allocations: List[TimeMachineAllocationItem] = Field(
+        ...,
+        min_length=1,
+        max_length=5,
+        description="1 ile 5 arası BIST hissesi ve ağırlık dağılımı",
+    )
+    initial_capital: float = Field(
+        100000.0,
+        ge=1000.0,
+        le=100000000.0,
+        description="Başlangıç sermayesi (TL) [1.000 - 100.000.000]",
+    )
+    lookback_days: Literal[126, 252, 504] = Field(
+        252,
+        description="Geriye dönük pencere: 126 (6 Ay), 252 (1 Yıl) veya 504 (2 Yıl / Tüm Geçmiş)",
+    )
+    rebalance: Literal["none", "monthly"] = Field(
+        "none",
+        description="Yeniden dengeleme stratejisi: 'none' (Al & Tut) veya 'monthly' (Aylık)",
+    )
+
+    @field_validator("initial_capital")
+    @classmethod
+    def validate_capital_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("Başlangıç sermayesi sonlu bir sayı olmalıdır.")
+        return value
+
+
+@router.get("/time-machine/presets", summary="BIST Zaman Makinesi Hazır Portföy Şablonları")
+def get_terminal_time_machine_presets() -> Dict[str, Any]:
+    """BIST Zaman Makinesi portföy yarışı için 4 hazır portföy şablonunu döndürür."""
+    from backend.time_machine_engine import get_time_machine_presets
+
+    presets = get_time_machine_presets()
+    return {
+        "count": len(presets),
+        "presets": presets,
+    }
+
+
+@router.post("/time-machine", summary="BIST Zaman Makinesi — Gerçek Fiyatlı Portföy Yarışı Backtesti")
+def run_terminal_time_machine(
+    payload: TimeMachineRequest,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    SQLite `price_bars` gerçek günlük kapanış fiyatları üzerinden seçilen 1-5 BIST hissesini
+    `XU100` endeksiyle yarıştırır; günlük portföy eğrisi, kurumsal performans karnesi,
+    hisse katkı dağılımı ve tarihsel olay işaretçilerini döndürür.
+    """
+    from backend.time_machine_engine import TimeMachineError, run_time_machine_backtest
+
+    try:
+        return run_time_machine_backtest(
+            allocations=[
+                {"ticker": item.ticker, "weight_pct": item.weight_pct}
+                for item in payload.allocations
+            ],
+            initial_capital=payload.initial_capital,
+            lookback_days=payload.lookback_days,
+            rebalance=payload.rebalance,
+            db=db,
+        )
+    except TimeMachineError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
 model_configs_router = APIRouter(prefix="/api/model-configs", tags=["Model Configuration"])

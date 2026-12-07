@@ -361,44 +361,54 @@
 .bist100-title-row {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 12px 16px;
 }
 
 .bist100-subtitle {
     font-size: 0.82rem;
     color: var(--text-secondary);
     margin-top: 4px;
+    line-height: 1.45;
 }
 
 .bist100-sync-wrap {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .bist100-updated-meta {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
     font-size: 0.76rem;
     color: var(--text-secondary);
     background: var(--bg-panel-hover);
     border: 1px solid var(--border-light);
-    padding: 6px 10px;
-    border-radius: 7px;
+    padding: 0 12px;
+    border-radius: 8px;
     white-space: nowrap;
 }
 
 .bist100-sync-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    gap: 7px;
+    border-radius: 8px;
     white-space: nowrap;
 }
 
 .bist100-sync-btn .bist-sync-icon {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     flex-shrink: 0;
 }
 
@@ -429,11 +439,19 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px 14px;
+    gap: 10px 14px;
+    padding: 10px 12px;
     border-radius: 10px;
-    background: var(--bg-panel);
+    background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--border-light);
+}
+
+[data-theme="light"] .bist100-toolbar {
+    background: rgba(241, 245, 249, 0.75);
+}
+
+[data-theme="sepia"] .bist100-toolbar {
+    background: rgba(238, 229, 205, 0.5);
 }
 
 .bist100-search-group {
@@ -441,55 +459,80 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    flex: 1 1 360px;
+    flex: 1 1 380px;
     min-width: 0;
 }
 
 .bist100-search-wrap {
     position: relative;
-    flex: 1 1 240px;
+    flex: 1 1 250px;
     min-width: 200px;
+    max-width: 380px;
 }
 
 .bist100-search-icon {
     position: absolute;
-    left: 11px;
+    left: 12px;
     top: 50%;
     transform: translateY(-50%);
     width: 15px;
     height: 15px;
     color: var(--text-muted);
     pointer-events: none;
+    z-index: 1;
 }
 
 .bist100-search-input {
     width: 100%;
-    padding-left: 34px !important;
-    height: 38px;
+    height: 36px;
+    padding: 0 12px 0 36px !important;
+    font-size: 0.83rem;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
 }
 
 .bist100-sector-select {
-    height: 38px;
-    min-width: 185px;
+    height: 36px;
+    min-width: 190px;
     max-width: 240px;
     padding: 0 12px;
     border-radius: 8px;
-    font-size: 0.84rem;
+    font-size: 0.82rem;
+    background: var(--bg-panel);
 }
 
 .bist100-quick-pills {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--bg-dark);
+    border: 1px solid var(--border-light);
+    flex-shrink: 0;
+}
+
+[data-theme="light"] .bist100-quick-pills {
+    background: #e2e8f0;
+}
+
+[data-theme="sepia"] .bist100-quick-pills {
+    background: #e7dbc0;
 }
 
 .bist-pill {
-    background: var(--bg-panel-hover);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    background: transparent;
     color: var(--text-secondary);
-    border: 1px solid var(--border-light);
-    padding: 7px 12px;
-    border-radius: 999px;
+    border: 1px solid transparent;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-family: inherit;
     font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
@@ -499,14 +542,14 @@
 
 .bist-pill:hover {
     color: var(--text-primary);
-    border-color: var(--color-cyan);
+    background: rgba(255, 255, 255, 0.05);
 }
 
 .bist-pill.active {
     color: #09090b;
     background: linear-gradient(135deg, var(--color-cyan), #22d3ee);
     border-color: transparent;
-    box-shadow: 0 2px 10px var(--color-cyan-dim);
+    box-shadow: 0 2px 8px var(--color-cyan-dim);
 }
 
 .bist100-table-scroll {

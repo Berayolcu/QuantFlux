@@ -11,9 +11,12 @@
     <!-- Charts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/portal.css">
-    <link rel="stylesheet" href="css/fx.css">
+    <link rel="stylesheet" href="css/style.css?v=20261208">
+    <link rel="stylesheet" href="css/portal.css?v=20261208">
+    <link rel="stylesheet" href="css/fx.css?v=20261208">
+    <link rel="stylesheet" href="css/domino_map.css">
+    <link rel="stylesheet" href="css/boardroom.css">
+    <link rel="stylesheet" href="css/time_machine.css">
 </head>
 <body data-theme="dark">
 
@@ -54,9 +57,24 @@
 
                 <span class="nav-section-title" style="margin-top: 16px;">TERMINAL &amp; ANALYTICS</span>
                 
-                <a href="#" class="nav-item active" data-view="view-overview">
+                <a href="#" class="nav-item active" data-view="view-domino">
+                    <i data-lucide="flame"></i>
+                    <span>Kriz Domino Haritası</span>
+                    <span class="domino-nav-badge">YENİ · 100</span>
+                </a>
+                <a href="#" class="nav-item" data-view="view-overview">
                     <i data-lucide="layout-dashboard"></i>
                     <span data-i18n="nav_overview">Genel Bakış (Terminal)</span>
+                </a>
+                <a href="#" class="nav-item" data-view="view-boardroom">
+                    <i data-lucide="users"></i>
+                    <span>Yatırım Kurulu (AI)</span>
+                    <span class="boardroom-nav-badge">3 AJAN</span>
+                </a>
+                <a href="#" class="nav-item" data-view="view-timemachine">
+                    <i data-lucide="history"></i>
+                    <span>Zaman Makinesi</span>
+                    <span class="tm-nav-badge">YARIŞ</span>
                 </a>
                 <a href="#" class="nav-item" data-view="view-fundamental">
                     <i data-lucide="file-spreadsheet"></i>
@@ -121,81 +139,89 @@
         <!-- Main Content -->
         <main class="main-content">
             <!-- Header -->
-            <header class="top-header">
-                <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
-                    <a href="index.html" class="portal-topnav-link active"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
-                    <a href="piyasalar.html" class="portal-topnav-link"><i data-lucide="table-2"></i> Piyasalar</a>
-                    <a href="akademi.html" class="portal-topnav-link"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
-                    <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
-                </nav>
-                <div class="header-actions">
-                    <div class="search-bar header-search-bar bist-live-search-bar" id="globalSearch" title="Herhangi bir BIST hisse kodu yazıp Enter'a veya BIST'ten Çek butonuna basın (örn: ASELS, EREGL, TUPRS, MGROS)">
-                        <i data-lucide="search"></i>
-                        <input type="text" id="searchInput" placeholder="BIST kodu yaz (ASELS, EREGL, TUPRS)..." autocomplete="off">
-                        <button type="button" id="fetchBistBtn" class="bist-fetch-btn" title="Yahoo Finance üzerinden canlı BIST fiyat + bilanço çek">
-                            <i data-lucide="download-cloud" class="bist-fetch-icon"></i>
-                            <span class="bist-fetch-spinner" aria-hidden="true"></span>
-                            <span class="bist-fetch-label">BIST'ten Çek</span>
+            <header class="top-header top-header--terminal">
+                <div class="top-header-primary">
+                    <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
+                        <a href="index.html" class="portal-topnav-link active"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
+                        <a href="piyasalar.html" class="portal-topnav-link"><i data-lucide="table-2"></i> Piyasalar</a>
+                        <a href="akademi.html" class="portal-topnav-link"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
+                        <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
+                    </nav>
+
+                    <div class="header-actions header-global-actions">
+                        <button type="button" class="qf-header-pill-btn qf-header-ghost-btn" id="qfCmdPaletteBtn" title="Spotlight Komut Paleti (⌘K / Ctrl+K)" aria-label="Komut Paleti">
+                            <kbd class="qf-kbd-badge">⌘K</kbd>
                         </button>
-                    </div>
-                    
-                    <div class="company-select-badge" title="BIST-100 Şirket Seçici (100 Hisse)">
-                        <i data-lucide="building-2" class="text-cyan" style="width:16px;"></i>
-                        <select id="companySelector" aria-label="Aktif BIST Şirketini Seç">
-                            <optgroup label="★ Analizi Hazır / Veritabanında">
-                                <option value="THYAO" selected>THYAO — Türk Hava Yolları</option>
-                                <option value="PGSUS">PGSUS — Pegasus Hava Taşımacılığı</option>
-                                <option value="KCHOL">KCHOL — Koç Holding</option>
-                                <option value="AGHOL">AGHOL — AG Anadolu Grubu Holding</option>
-                                <option value="BERA">BERA — Bera Holding</option>
-                            </optgroup>
-                            <option value="CUSTOM" id="customCompanyOption" disabled>📂 Özel Yüklenen Bilanço</option>
-                        </select>
-                    </div>
-
-                    <span id="uploadStatusBadge" class="badge" style="background:var(--bg-panel-hover); border:1px solid var(--border-light); color:var(--text-secondary); display:inline-flex; align-items:center; min-height:32px; height:auto; padding:4px 10px; font-weight:500; font-size:0.72rem; margin-left:0;">
-                        Durum: THYAO Aktif (4 Dönem)
-                    </span>
-
-                    <a href="#" id="downloadSampleBtn" style="font-size:0.76rem; color:var(--color-cyan); text-decoration:none; white-space:nowrap;" data-i18n="download_sample">Örnek Şablon (.csv)</a>
-
-                    <label class="btn btn-secondary upload-btn" style="cursor: pointer;" title="Bilanço Veri Seti Yükle (.xls, .csv)">
-                        <i data-lucide="upload-cloud"></i> 
-                        <span class="upload-btn-label" data-i18n="upload_btn">📂 Bilanço Yükle (.csv/.xls)</span>
-                        <input type="file" accept=".csv, .json, .xls, .xlsx" id="dataset-upload" style="display: none;">
-                    </label>
-
-                    <button type="button" class="qf-header-pill-btn" id="qfCmdPaletteBtn" title="Spotlight Komut Paletini Aç (⌘K / Ctrl+K)" aria-label="Komut Paleti">
-                        <i data-lucide="command" style="width:14px; height:14px;"></i>
-                        <kbd class="qf-kbd-badge">⌘K</kbd>
-                    </button>
-                    <button type="button" class="qf-header-pill-btn qf-tour-trigger-btn" id="qfTourBtn" title="4 Adımlı Etkileşimli Vitrin Turunu Başlat" aria-label="Vitrin Turu">
-                        <i data-lucide="compass" style="width:14px; height:14px;"></i>
-                        <span>Tur</span>
-                    </button>
-
-                    <div class="notif-wrapper">
-                        <button class="icon-btn" id="notificationBellBtn" title="Veri Kaynağı, Proxy &amp; Anomali Bildirimleri">
-                            <i data-lucide="bell"></i>
-                            <span class="notification-dot"></span>
+                        <button type="button" class="icon-btn qf-header-ghost-btn qf-header-icon-pill" id="qfTourBtn" title="Etkileşimli Vitrin Turunu Başlat" aria-label="Vitrin Turu">
+                            <i data-lucide="compass"></i>
                         </button>
-                        <div class="notif-popover glass" id="notificationPopover" role="dialog" aria-label="Veri ve Risk Bildirimleri">
-                            <div class="notif-popover-header">
-                                <span>Veri Şeffaflığı &amp; Anomali Notları</span>
-                            </div>
-                            <div class="notif-popover-body" id="notificationPopoverBody">
-                                <div class="notif-item notif-info"><strong>Yükleniyor...</strong><span>Aktif şirket verileri kontrol ediliyor.</span></div>
+                        <div class="notif-wrapper">
+                            <button class="icon-btn qf-header-ghost-btn" id="notificationBellBtn" title="Veri Kaynağı, Proxy &amp; Anomali Bildirimleri" aria-label="Bildirimler">
+                                <i data-lucide="bell"></i>
+                                <span class="notification-dot"></span>
+                            </button>
+                            <div class="notif-popover glass" id="notificationPopover" role="dialog" aria-label="Veri ve Risk Bildirimleri">
+                                <div class="notif-popover-header">
+                                    <span>Veri Şeffaflığı &amp; Anomali Notları</span>
+                                </div>
+                                <div class="notif-popover-body" id="notificationPopoverBody">
+                                    <div class="notif-item notif-info"><strong>Yükleniyor...</strong><span>Aktif şirket verileri kontrol ediliyor.</span></div>
+                                </div>
                             </div>
                         </div>
+                        <span class="header-v-divider" aria-hidden="true"></span>
+                        <button class="btn btn-primary header-cta-btn" id="aiReportBtn">
+                            <i data-lucide="sparkles"></i> <span data-i18n="ai_report_btn">Sinyal Raporu</span>
+                        </button>
                     </div>
-                    <button class="btn btn-primary" id="aiReportBtn">
-                        <i data-lucide="sparkles"></i> <span data-i18n="ai_report_btn">⚡ QuantFlux Sinyal Raporu</span>
-                    </button>
+                </div>
+
+                <div class="top-header-toolbar">
+                    <div class="toolbar-company-group">
+                        <div class="company-select-badge" title="BIST-100 Şirket Seçici (100 Hisse)">
+                            <i data-lucide="building-2" class="text-cyan"></i>
+                            <select id="companySelector" aria-label="Aktif BIST Şirketini Seç">
+                                <optgroup label="★ Analizi Hazır / Veritabanında">
+                                    <option value="THYAO" selected>THYAO — Türk Hava Yolları</option>
+                                    <option value="PGSUS">PGSUS — Pegasus Hava Taşımacılığı</option>
+                                    <option value="KCHOL">KCHOL — Koç Holding</option>
+                                    <option value="AGHOL">AGHOL — AG Anadolu Grubu Holding</option>
+                                    <option value="BERA">BERA — Bera Holding</option>
+                                </optgroup>
+                                <option value="CUSTOM" id="customCompanyOption" disabled>Özel Yüklenen Bilanço</option>
+                            </select>
+                        </div>
+
+                        <div class="search-bar header-search-bar bist-live-search-bar" id="globalSearch" title="Herhangi bir BIST hisse kodu yazıp Enter'a veya Çek butonuna basın (örn: ASELS, EREGL, TUPRS, MGROS)">
+                            <i data-lucide="search"></i>
+                            <input type="text" id="searchInput" placeholder="BIST kodu ara (ASELS, TUPRS)..." autocomplete="off">
+                            <button type="button" id="fetchBistBtn" class="bist-fetch-btn" title="Yahoo Finance üzerinden canlı BIST fiyat + bilanço çek">
+                                <i data-lucide="download-cloud" class="bist-fetch-icon"></i>
+                                <span class="bist-fetch-spinner" aria-hidden="true"></span>
+                                <span class="bist-fetch-label">Çek</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="toolbar-data-group">
+                        <span id="uploadStatusBadge" class="sr-only" aria-live="polite">Durum: THYAO Aktif (4 Dönem)</span>
+
+                        <label class="toolbar-ghost-action upload-btn" title="Bilanço / Finansal Tablo Yükle (.xls, .xlsx, .csv, .json)">
+                            <i data-lucide="upload"></i>
+                            <span class="upload-btn-label" data-i18n="upload_btn">Bilanço Yükle</span>
+                            <input type="file" accept=".csv, .json, .xls, .xlsx" id="dataset-upload" style="display: none;">
+                        </label>
+
+                        <a href="#" id="downloadSampleBtn" class="toolbar-ghost-action" title="Örnek THYAO Bilanço Şablonu İndir (.csv)">
+                            <i data-lucide="file-down"></i>
+                            <span data-i18n="download_sample">Şablon</span>
+                        </a>
+                    </div>
                 </div>
             </header>
 
             <!-- View: Overview -->
-            <div id="view-overview" class="dashboard-container view-container active">
+            <div id="view-overview" class="dashboard-container view-container" style="display: none;">
                 <div class="page-title overview-title-row">
                     <div>
                         <div class="company-title-with-badge">
@@ -510,6 +536,596 @@
                         </table>
                     </div>
                 </div>
+            </div>
+
+            <!-- View: BIST-100 Kriz Domino Haritası & Canlı Treemap -->
+            <div id="view-domino" class="dashboard-container view-container active">
+                <div class="page-title domino-header-row">
+                    <div class="domino-title-group">
+                        <div class="domino-title-line">
+                            <h1>BIST-100 Kriz Domino Haritası</h1>
+                            <span id="dominoModePill" class="domino-mode-pill">
+                                <span class="domino-mode-dot"></span>
+                                <span>CANLI GÜNLÜK BIST MODU</span>
+                            </span>
+                        </div>
+                        <p>Tam 100 BIST-100 şirketi üzerinde canlı 2 dalgalı makro şok ve sektörler arası domino bulaşma simülatörü.</p>
+                    </div>
+                    <div class="domino-header-meta">
+                        <span id="dominoSourceChip" class="domino-source-chip">100 Şirket Yükleniyor...</span>
+                    </div>
+                </div>
+
+                <!-- Katman 1: Makro Kriz Komuta Çubuğu (Glassmorphism Console) -->
+                <section class="glass domino-command-console" aria-label="Makro Kriz Komuta Çubuğu">
+                    <div class="domino-presets-bar">
+                        <span class="domino-presets-label">HAZIR KRİZ SENARYOLARI</span>
+                        <button type="button" class="domino-preset-btn" data-preset-id="fx_surge">💵 Dolar +%30</button>
+                        <button type="button" class="domino-preset-btn" data-preset-id="rate_hike">🏦 Faiz +500 bps</button>
+                        <button type="button" class="domino-preset-btn" data-preset-id="energy_crisis">🛢️ Enerji Krizi</button>
+                        <button type="button" class="domino-preset-btn" data-preset-id="stagflation">⛈️ Stagflasyon</button>
+                        <button type="button" class="domino-preset-btn preset-rally" data-preset-id="bull_rally">🚀 Küresel Ralli</button>
+                        <button type="button" id="dominoResetBtn" class="domino-reset-btn is-live-active">
+                            <i data-lucide="rotate-ccw" style="width:14px; height:14px;"></i>
+                            <span>Sıfırla (Canlı Günlük Mod)</span>
+                        </button>
+                    </div>
+
+                    <div class="domino-sliders-grid">
+                        <div class="domino-slider-card" id="dominoCardFx">
+                            <div class="domino-slider-top">
+                                <label class="domino-slider-label" for="dominoSliderFx">USD/TRY Kur Şoku (%)</label>
+                                <span id="dominoValFx" class="domino-slider-val">0%</span>
+                            </div>
+                            <input type="range" id="dominoSliderFx" class="domino-range" min="-30" max="60" step="1" value="0">
+                            <div class="domino-slider-bounds"><span>-30%</span><span>0%</span><span>+60%</span></div>
+                        </div>
+
+                        <div class="domino-slider-card" id="dominoCardRate">
+                            <div class="domino-slider-top">
+                                <label class="domino-slider-label" for="dominoSliderRate">Politika Faizi (bps)</label>
+                                <span id="dominoValRate" class="domino-slider-val">0 bps</span>
+                            </div>
+                            <input type="range" id="dominoSliderRate" class="domino-range" min="-1000" max="1500" step="50" value="0">
+                            <div class="domino-slider-bounds"><span>-1000 bps</span><span>0</span><span>+1500 bps</span></div>
+                        </div>
+
+                        <div class="domino-slider-card" id="dominoCardEnergy">
+                            <div class="domino-slider-top">
+                                <label class="domino-slider-label" for="dominoSliderEnergy">Enerji / Petrol (%)</label>
+                                <span id="dominoValEnergy" class="domino-slider-val">0%</span>
+                            </div>
+                            <input type="range" id="dominoSliderEnergy" class="domino-range" min="-40" max="80" step="1" value="0">
+                            <div class="domino-slider-bounds"><span>-40%</span><span>0%</span><span>+80%</span></div>
+                        </div>
+
+                        <div class="domino-slider-card" id="dominoCardDemand">
+                            <div class="domino-slider-top">
+                                <label class="domino-slider-label" for="dominoSliderDemand">İç Talep / Büyüme (%)</label>
+                                <span id="dominoValDemand" class="domino-slider-val">0%</span>
+                            </div>
+                            <input type="range" id="dominoSliderDemand" class="domino-range" min="-40" max="30" step="1" value="0">
+                            <div class="domino-slider-bounds"><span>-40%</span><span>0%</span><span>+30%</span></div>
+                        </div>
+                    </div>
+
+                    <div class="domino-toolbar">
+                        <div class="domino-filter-left">
+                            <div class="domino-segmented" role="group" aria-label="Endeks Filtresi">
+                                <button type="button" class="domino-seg-btn active" data-domino-scope="all">Tümü (100)</button>
+                                <button type="button" class="domino-seg-btn" data-domino-scope="bist30">Sadece BIST 30</button>
+                            </div>
+                            <div class="domino-search-box">
+                                <i data-lucide="search"></i>
+                                <input type="text" id="dominoSearchInput" placeholder="Hisse veya sektör ara (örn: Banka, THYAO)..." autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="domino-heat-legend" title="Sürekli Isı Haritası Skalası">
+                            <span id="dominoLegendMin">-5%</span>
+                            <span class="domino-heat-gradient"></span>
+                            <span id="dominoLegendMax">+5%</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Katman 2: 4 Canlı Özet KPI Şeridi -->
+                <section id="dominoKpiStrip" class="domino-kpi-strip" aria-label="Canlı Domino Özet Göstergeleri">
+                    <div class="glass domino-kpi-card">
+                        <div class="domino-kpi-head">
+                            <span id="dominoKpiIndexTitle" class="domino-kpi-title">BIST-100 CANLI GÜNLÜK DEĞİŞİM</span>
+                        </div>
+                        <div id="dominoKpiIndexValue" class="domino-index-impact-val is-flat">
+                            <span class="domino-index-arrow">●</span><span>0.00%</span>
+                        </div>
+                        <div id="dominoKpiIndexSub" class="domino-wave-mini">
+                            <span>Ağırlıklı Endeks Ortalaması</span>
+                        </div>
+                    </div>
+
+                    <div class="glass domino-kpi-card">
+                        <div class="domino-kpi-head">
+                            <span class="domino-kpi-title">POZİTİF / NEGATİF ŞİRKET ORANI</span>
+                        </div>
+                        <div id="dominoKpiRatioNumbers" class="domino-ratio-numbers">
+                            <span class="domino-ratio-pos">+0 Pozitif</span>
+                            <span class="domino-ratio-mid">100 Nötr</span>
+                            <span class="domino-ratio-neg">-0 Negatif</span>
+                        </div>
+                        <div class="domino-power-bar" aria-label="Pozitif Negatif Güç Barı">
+                            <div id="dominoBarPos" class="domino-power-seg pos" style="width: 0%;"></div>
+                            <div id="dominoBarNeu" class="domino-power-seg neu" style="width: 100%;"></div>
+                            <div id="dominoBarNeg" class="domino-power-seg neg" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass domino-kpi-card">
+                        <div class="domino-kpi-head">
+                            <span class="domino-kpi-title">EN SERT DARBE ALAN 3 HİSSE</span>
+                            <span class="domino-kpi-sub">Odaklamak için tıkla</span>
+                        </div>
+                        <div id="dominoTopLosersChips" class="domino-chips-row"></div>
+                    </div>
+
+                    <div class="glass domino-kpi-card">
+                        <div class="domino-kpi-head">
+                            <span class="domino-kpi-title">EN DİRENÇLİ / KAZANAN 3 HİSSE</span>
+                            <span class="domino-kpi-sub">Odaklamak için tıkla</span>
+                        </div>
+                        <div id="dominoTopWinnersChips" class="domino-chips-row"></div>
+                    </div>
+                </section>
+
+                <!-- Katman 3: Ana Sahne — 100 Şirketlik Sektörel Squarified Treemap -->
+                <section class="glass domino-stage-card" aria-label="BIST-100 Sektörel Squarified Treemap">
+                    <div class="domino-stage-head">
+                        <div class="domino-stage-title">
+                            <i data-lucide="grid" class="text-cyan" style="width:16px; height:16px;"></i>
+                            <span>BIST-100 Sektörel Isı &amp; Domino Haritası (Ağırlıklı Squarified Treemap)</span>
+                        </div>
+                        <span class="domino-stage-hint">Detay için üzerine gel · Odaklamak için tıkla · Terminale geçmek için çift tıkla</span>
+                    </div>
+                    <div class="domino-treemap-shell">
+                        <div id="dominoTreemapCanvas"></div>
+                    </div>
+                </section>
+
+                <!-- Katman 4: Sektörel Domino Bulaşma Şeridi -->
+                <section class="glass domino-contagion-card" aria-label="Sektörel Domino Bulaşma Zincirleri">
+                    <div class="domino-contagion-head">
+                        <div class="domino-contagion-title">
+                            <i data-lucide="git-branch" class="text-amber" style="width:16px; height:16px;"></i>
+                            <span>Sektörler Arası 2. Dalga Domino Bulaşma Zinciri</span>
+                        </div>
+                        <span id="dominoContagionCount" class="domino-source-chip">Beklemede</span>
+                    </div>
+                    <div id="dominoContagionStrip" class="domino-contagion-strip"></div>
+                </section>
+            </div>
+
+            <!-- View: Çoklu Ajanlı Yatırım Kurulu (Multi-Agent Boardroom) -->
+            <div id="view-boardroom" class="dashboard-container view-container" style="display: none;">
+                <!-- Katman 1: Kurul Komuta Başlığı -->
+                <section class="glass br-command-bar" aria-label="Yatırım Kurulu Komuta Başlığı">
+                    <div class="br-command-left">
+                        <div class="br-title-row">
+                            <h1>Çoklu Ajanlı Yatırım Kurulu</h1>
+                            <span id="brActiveTickerPill" class="br-ticker-pill">THYAO</span>
+                            <span id="brEnginePill" class="br-engine-pill">
+                                <span class="br-engine-dot"></span>
+                                <span>KURUL HAZIR</span>
+                            </span>
+                        </div>
+                        <div class="br-meta-strip">
+                            <span id="brCompanyNameChip" class="br-meta-chip">Şirket Yükleniyor...</span>
+                            <span id="brDataSourceChip" class="br-meta-chip">Veri Kaynağı</span>
+                            <span id="brPriceChip" class="br-meta-chip">Son Fiyat</span>
+                        </div>
+                    </div>
+                    <div class="br-command-controls">
+                        <button id="brConveneBtn" type="button" class="br-convene-btn">
+                            <i data-lucide="play" style="width:15px;height:15px;"></i>
+                            <span>▶ Yatırım Kurulunu Topla</span>
+                        </button>
+                        <div class="br-speed-group" role="group" aria-label="Tartışma Oynatma Hızı">
+                            <button type="button" class="br-speed-btn active" data-speed="normal">Normal</button>
+                            <button type="button" class="br-speed-btn" data-speed="fast">Hızlı</button>
+                            <button type="button" class="br-speed-btn" data-speed="instant">Anında Göster</button>
+                        </div>
+                        <button id="brReplayBtn" type="button" class="br-replay-btn" disabled>
+                            <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i>
+                            <span>Tekrar Oynat</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Katman 2: 3 Uzman Ajan Sahnesi + SVG Karar İbresi -->
+                <section class="br-stage-grid" aria-label="3 Uzman Ajan Sahnesi">
+                    <!-- Sol Kart: Değer & Büyüme Analisti (Boğa / Zümrüt Neon) -->
+                    <article id="brCardBull" class="glass br-agent-card is-bull">
+                        <div class="br-agent-head">
+                            <div class="br-agent-identity">
+                                <span class="br-agent-avatar" aria-hidden="true">
+                                    <i data-lucide="trending-up" style="width:20px;height:20px;"></i>
+                                </span>
+                                <div class="br-agent-name-wrap">
+                                    <span class="br-agent-role-tag">BOĞA · FIRSAT ODAKLI</span>
+                                    <span class="br-agent-name">Değer &amp; Büyüme Analisti</span>
+                                </div>
+                            </div>
+                            <div class="br-equalizer" aria-hidden="true">
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                            </div>
+                        </div>
+                        <p class="br-agent-focus">F/K, PD/DD, FD/FAVÖK iskontosu, ROE kârlılığı, Piotroski F-Score, Altman Z'' güvenli bölge ve 30G pozitif trendi savunur.</p>
+                        <div class="br-meter-block">
+                            <div class="br-meter-top">
+                                <span class="br-meter-label">Fırsat İnanç Barı</span>
+                                <span id="brBullMeterValue" class="br-meter-value">0.0 / 100</span>
+                            </div>
+                            <div class="br-meter-track">
+                                <div id="brBullMeterFill" class="br-meter-fill is-bull" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div class="br-agent-footer">
+                            <span>Tez: Temel Değer &amp; Büyüme</span>
+                            <span id="brStatusBull" class="br-status-chip">Oturuma Hazır</span>
+                        </div>
+                    </article>
+
+                    <!-- Orta Kart: Baş Stratejist & EvalOps Hakemi + SVG Karar İbresi -->
+                    <article id="brCardChief" class="glass br-agent-card is-chief">
+                        <div class="br-agent-head">
+                            <div class="br-agent-identity">
+                                <span class="br-agent-avatar" aria-hidden="true">
+                                    <i data-lucide="scale" style="width:20px;height:20px;"></i>
+                                </span>
+                                <div class="br-agent-name-wrap">
+                                    <span class="br-agent-role-tag">HAKEM · EVALOPS DENETİMİ</span>
+                                    <span class="br-agent-name">Baş Stratejist &amp; EvalOps Hakemi</span>
+                                </div>
+                            </div>
+                            <div class="br-equalizer" aria-hidden="true">
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                            </div>
+                        </div>
+
+                        <div class="br-gauge-wrap" aria-label="Kurul Konsensüs İbresi (0-100)">
+                            <svg class="br-gauge-svg" viewBox="0 0 260 154" role="img" aria-label="Kurul Karar İbresi">
+                                <path class="br-gauge-track" d="M 34 130 A 96 96 0 0 1 226 130"></path>
+                                <path class="br-gauge-zone br-gauge-zone-defensive" d="M 34 130 A 96 96 0 0 1 106.13 37.02"></path>
+                                <path class="br-gauge-zone br-gauge-zone-balanced" d="M 106.13 37.02 A 96 96 0 0 1 173.58 44.46"></path>
+                                <path class="br-gauge-zone br-gauge-zone-positive" d="M 173.58 44.46 A 96 96 0 0 1 226 130"></path>
+                                <text class="br-gauge-tick-label" x="20" y="146">0</text>
+                                <text class="br-gauge-tick-label" x="96" y="24">42</text>
+                                <text class="br-gauge-tick-label" x="174" y="34">65</text>
+                                <text class="br-gauge-tick-label" x="224" y="146">100</text>
+                                <g id="brGaugeNeedle" class="br-gauge-needle">
+                                    <line class="br-gauge-needle-line" x1="130" y1="130" x2="130" y2="48"></line>
+                                </g>
+                                <circle class="br-gauge-hub-outer" cx="130" cy="130" r="9"></circle>
+                                <circle class="br-gauge-hub-inner" cx="130" cy="130" r="4"></circle>
+                            </svg>
+                            <div class="br-gauge-readout">
+                                <div class="br-gauge-score-row">
+                                    <span id="brGaugeScore" class="br-gauge-score">50</span>
+                                    <span class="br-gauge-denom">/ 100</span>
+                                </div>
+                                <span id="brVerdictPill" class="br-verdict-pill">KURUL BEKLENİYOR</span>
+                            </div>
+                        </div>
+
+                        <div class="br-agent-footer">
+                            <span>Kurumsal Karar Destek Sentezi</span>
+                            <span id="brStatusChief" class="br-status-chip">Oturuma Hazır</span>
+                        </div>
+                    </article>
+
+                    <!-- Sağ Kart: Risk & Stres Direktörü (Ayı / Kızıl-Turuncu Neon) -->
+                    <article id="brCardBear" class="glass br-agent-card is-bear">
+                        <div class="br-agent-head">
+                            <div class="br-agent-identity">
+                                <span class="br-agent-avatar" aria-hidden="true">
+                                    <i data-lucide="shield-alert" style="width:20px;height:20px;"></i>
+                                </span>
+                                <div class="br-agent-name-wrap">
+                                    <span class="br-agent-role-tag">AYI · RİSK &amp; STRES ODAKLI</span>
+                                    <span class="br-agent-name">Risk &amp; Stres Direktörü</span>
+                                </div>
+                            </div>
+                            <div class="br-equalizer" aria-hidden="true">
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                                <span class="br-eq-bar"></span>
+                            </div>
+                        </div>
+                        <p class="br-agent-focus">Student's t %99 VaR/CVaR, Max Drawdown, CAPM sistematik risk, Event Study CAR sapması, makro stres erimesi ve proxy uyarılarını öne çıkarır.</p>
+                        <div class="br-meter-block">
+                            <div class="br-meter-top">
+                                <span class="br-meter-label">Risk Alarm Barı</span>
+                                <span id="brBearMeterValue" class="br-meter-value">0.0 / 100</span>
+                            </div>
+                            <div class="br-meter-track">
+                                <div id="brBearMeterFill" class="br-meter-fill is-bear" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div class="br-agent-footer">
+                            <span>Tez: Kuyruk Riski &amp; Makro Şok</span>
+                            <span id="brStatusBear" class="br-status-chip">Oturuma Hazır</span>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- Katman 3: Canlı Tartışma Akışı (Turn-by-Turn Debate Theater) -->
+                <section class="glass br-theater-card" aria-label="Canlı Yatırım Kurulu Tartışma Akışı">
+                    <div class="br-theater-head">
+                        <div class="br-theater-title">
+                            <i data-lucide="messages-square" style="width:17px;height:17px;color:#c084fc;"></i>
+                            <span>Canlı Tartışma Tiyatrosu (5 Tur · 3 Aşama)</span>
+                        </div>
+                        <div class="br-theater-meta">
+                            <span id="brRoundStep1" class="br-round-step">Tur 1 · Açılış</span>
+                            <span id="brRoundStep2" class="br-round-step">Tur 2 · İtiraz</span>
+                            <span id="brRoundStep3" class="br-round-step">Tur 3 · Karar</span>
+                            <span id="brTheaterStatus" class="br-meta-chip">Oturum Bekleniyor</span>
+                        </div>
+                    </div>
+                    <div id="brTheaterFeed" class="br-theater-feed"></div>
+                </section>
+
+                <!-- Katman 4: Kurul Konsensüs & EvalOps Hakem Mühür Kartı -->
+                <section id="brFinalPanel" class="glass br-final-panel is-hidden" aria-label="Kurul Konsensüs ve EvalOps Mühür Özeti">
+                    <div class="br-final-grid">
+                        <div class="br-summary-col is-catalysts">
+                            <div class="br-summary-col-title">
+                                <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+                                <span>Öne Çıkan Katalizörler</span>
+                            </div>
+                            <ul id="brCatalystsList" class="br-summary-list"></ul>
+                        </div>
+
+                        <div class="br-summary-col is-risks">
+                            <div class="br-summary-col-title">
+                                <i data-lucide="alert-triangle" style="width:15px;height:15px;"></i>
+                                <span>Kritik Riskler</span>
+                            </div>
+                            <ul id="brRisksList" class="br-summary-list"></ul>
+                        </div>
+
+                        <div class="br-summary-col is-triggers">
+                            <div class="br-summary-col-title">
+                                <i data-lucide="crosshair" style="width:15px;height:15px;"></i>
+                                <span>İzlenecek Karar Eşikleri</span>
+                            </div>
+                            <ul id="brTriggersList" class="br-summary-list"></ul>
+                        </div>
+
+                        <button id="brEvalopsSeal" type="button" class="br-evalops-seal" aria-expanded="false">
+                            <!-- Rendered dynamically with escapeHtml by boardroom.js -->
+                        </button>
+                    </div>
+                    <div class="br-disclaimer-bar">
+                        <span id="brDisclaimerText">Bu çıktı yatırım tavsiyesi değildir; kurumsal karar destek kanaatidir.</span>
+                        <span id="brAppliedShockMeta">Senaryo: Standart Kurumsal Çerçeve</span>
+                    </div>
+                </section>
+            </div>
+
+            <!-- View: BIST Zaman Makinesi (Time Machine Portfolio Race) -->
+            <div id="view-timemachine" class="dashboard-container view-container" style="display: none;">
+                <!-- Layer 1: Portföy Oluşturucu & Yarış Konsolu -->
+                <section class="tm-console-card glass" aria-label="BIST Zaman Makinesi Portföy Oluşturucu">
+                    <div class="tm-console-header">
+                        <div class="tm-title-group">
+                            <div class="tm-title-row">
+                                <i data-lucide="history" class="text-cyan" style="width:22px;height:22px;"></i>
+                                <h1>BIST Zaman Makinesi</h1>
+                            </div>
+                            <p class="tm-subtitle">1–5 BIST hissesinden kendi portföyünü kur, gerçek günlük kapanış fiyatlarıyla BIST-100 (XU100) endeksine karşı gün gün yarıştır.</p>
+                        </div>
+                        <div class="tm-header-pills">
+                            <span id="tmSourcePill" class="tm-source-pill">
+                                <span class="tm-source-dot"></span>
+                                <span>GERÇEK BIST FİYAT · SQLite</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="tmPresetBar" class="tm-preset-bar" role="group" aria-label="Hazır Yarış Portföyleri">
+                        <!-- Rendered dynamically with escapeHtml by time_machine.js -->
+                    </div>
+
+                    <div class="tm-builder-grid">
+                        <div class="tm-builder-panel">
+                            <div class="tm-builder-toolbar">
+                                <select id="tmTickerSelect" class="tm-ticker-select" aria-label="Portföye eklenecek BIST-100 hissesi"></select>
+                                <button type="button" id="tmAddTickerBtn" class="tm-mini-btn">+ Hisse Ekle</button>
+                                <button type="button" id="tmEqualizeBtn" class="tm-mini-btn is-amber">Eşit Dağıt</button>
+                            </div>
+
+                            <div class="tm-weight-summary">
+                                <span id="tmStockCountLabel">Seçili Hisseler (2/5)</span>
+                                <span id="tmWeightNote">Ağırlıklar tam %100 dengede</span>
+                                <span id="tmWeightTotalPill" class="tm-weight-total-pill">Toplam: %100.0</span>
+                            </div>
+
+                            <div id="tmAllocationList" class="tm-allocation-list">
+                                <!-- Rendered dynamically with escapeHtml by time_machine.js -->
+                            </div>
+                        </div>
+
+                        <div class="tm-params-panel">
+                            <div class="tm-param-group">
+                                <span class="tm-param-label">Başlangıç Sermayesi (TL)</span>
+                                <div class="tm-seg-group" role="group" aria-label="Başlangıç sermayesi">
+                                    <button type="button" class="tm-seg-btn active" data-capital="100000">₺100.000</button>
+                                    <button type="button" class="tm-seg-btn" data-capital="250000">₺250.000</button>
+                                    <button type="button" class="tm-seg-btn" data-capital="1000000">₺1.000.000</button>
+                                </div>
+                            </div>
+
+                            <div class="tm-param-group">
+                                <span class="tm-param-label">Tarihsel Yarış Dönemi</span>
+                                <div class="tm-seg-group" role="group" aria-label="Yarış dönemi">
+                                    <button type="button" class="tm-seg-btn" data-lookback="126">6 Ay</button>
+                                    <button type="button" class="tm-seg-btn active" data-lookback="252">1 Yıl</button>
+                                    <button type="button" class="tm-seg-btn" data-lookback="504">2 Yıl</button>
+                                </div>
+                            </div>
+
+                            <div class="tm-param-group">
+                                <span class="tm-param-label">Yeniden Dengeleme Stratejisi</span>
+                                <div class="tm-seg-group is-two" role="group" aria-label="Yeniden dengeleme">
+                                    <button type="button" class="tm-seg-btn active" data-rebalance="none">Al &amp; Tut</button>
+                                    <button type="button" class="tm-seg-btn" data-rebalance="monthly">Aylık Dengele</button>
+                                </div>
+                            </div>
+
+                            <button type="button" id="tmStartBtn" class="tm-start-btn">▶ ZAMAN MAKİNESİNİ BAŞLAT</button>
+                        </div>
+                    </div>
+
+                    <div id="tmErrorBanner" class="tm-error-banner" role="alert"></div>
+                </section>
+
+                <!-- Layer 2: Canlı Yarış Telemetri Şeridi (4 Akar Dijital Sayaç) -->
+                <section class="tm-telemetry-grid" aria-label="Canlı Yarış Telemetri Sayaçları">
+                    <div class="tm-tel-card">
+                        <div class="tm-tel-top">
+                            <span class="tm-tel-label">Portföy Bakiyesi</span>
+                            <span id="tmTelPortfolioRet" class="tm-tel-pill">%0.00</span>
+                        </div>
+                        <div id="tmTelPortfolioVal" class="tm-tel-value is-cyan">₺100.000</div>
+                        <div class="tm-tel-sub">
+                            <span id="tmTelPortfolioSub">₺100.000 ➔ ₺0</span>
+                        </div>
+                    </div>
+
+                    <div class="tm-tel-card is-bench">
+                        <div class="tm-tel-top">
+                            <span class="tm-tel-label">BIST-100 (XU100) Rakip</span>
+                            <span id="tmTelBenchRet" class="tm-tel-pill">%0.00</span>
+                        </div>
+                        <div id="tmTelBenchVal" class="tm-tel-value is-amber">₺100.000</div>
+                        <div class="tm-tel-sub">
+                            <span id="tmTelBenchSub">XU100 Net: ₺0</span>
+                        </div>
+                    </div>
+
+                    <div id="tmTelAlphaCard" class="tm-tel-card is-alpha">
+                        <div class="tm-tel-top">
+                            <span class="tm-tel-label">Endekse Karşı Fark (Alpha)</span>
+                            <span id="tmTelAlphaPct" class="tm-tel-pill">%0.00</span>
+                        </div>
+                        <div id="tmTelAlphaVal" class="tm-tel-value">₺0</div>
+                        <div class="tm-alpha-bar-track" aria-hidden="true">
+                            <div class="tm-alpha-bar-mid"></div>
+                            <div id="tmTelAlphaBar" class="tm-alpha-bar-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="tm-tel-card is-date">
+                        <div class="tm-tel-top">
+                            <span class="tm-tel-label">Anlık Tarih &amp; Drawdown</span>
+                            <span id="tmTelDrawdown" class="tm-tel-pill">DD: 0.00%</span>
+                        </div>
+                        <div id="tmTelDate" class="tm-tel-value">--</div>
+                        <div class="tm-tel-sub">
+                            <span id="tmTelDayCounter">Gün 0 / 0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Layer 3: Canlı Yarış Sahnesi (#tmRaceCanvas) & Oynatma Kontrol Çubuğu -->
+                <section class="tm-stage-card glass" aria-label="Canlı Portföy Yarışı Grafiği">
+                    <div class="tm-stage-header">
+                        <div class="tm-stage-title">
+                            <h2>Canlı Portföy vs. BIST-100 Yarış Sahnesi</h2>
+                            <span id="tmRaceStateBadge" class="tm-race-state-badge">HAZIR</span>
+                        </div>
+                        <div class="tm-stage-legend">
+                            <span class="tm-legend-item"><span class="tm-legend-swatch"></span>Portföyüm (TL)</span>
+                            <span class="tm-legend-item"><span class="tm-legend-swatch is-bench"></span>BIST-100 (XU100)</span>
+                        </div>
+                    </div>
+
+                    <div class="tm-chart-wrap">
+                        <canvas id="tmRaceCanvas"></canvas>
+                    </div>
+
+                    <div class="tm-playback-bar">
+                        <div class="tm-playback-actions">
+                            <button type="button" id="tmPlayPauseBtn" class="tm-play-btn">▶ Oynat</button>
+                            <button type="button" id="tmRestartBtn" class="tm-restart-btn">↺ Başa Sar</button>
+                        </div>
+
+                        <div class="tm-speed-group" role="group" aria-label="Oynatma hızı">
+                            <button type="button" class="tm-speed-btn" data-speed="1x">1x</button>
+                            <button type="button" class="tm-speed-btn active" data-speed="5x">5x</button>
+                            <button type="button" class="tm-speed-btn" data-speed="20x">20x</button>
+                            <button type="button" class="tm-speed-btn" data-speed="instant">Anında Bitir</button>
+                        </div>
+
+                        <div class="tm-scrubber-wrap">
+                            <input type="range" id="tmScrubber" class="tm-scrubber-range" min="0" max="251" value="0" aria-label="Yarış zaman çizelgesi">
+                            <div class="tm-scrubber-dates">
+                                <span id="tmScrubStart">--</span>
+                                <span id="tmScrubCurrent" class="tm-scrubber-cur">--</span>
+                                <span id="tmScrubEnd">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Layer 4: Hisse Katkı Çubukları & Alt Drawdown Şeridi -->
+                <section class="tm-bottom-grid" aria-label="Hisse Katkı Dağılımı ve Drawdown Analizi">
+                    <div class="tm-card-panel glass">
+                        <div class="tm-panel-head">
+                            <h3>Hisse Bazlı Kâr Katkı Dağılımı</h3>
+                            <span id="tmContribSummary" class="tm-panel-sub">Net kâr/zarar katkısı</span>
+                        </div>
+                        <div id="tmContributionsList" class="tm-contrib-list">
+                            <!-- Rendered dynamically with escapeHtml by time_machine.js -->
+                        </div>
+                    </div>
+
+                    <div class="tm-card-panel glass">
+                        <div class="tm-panel-head">
+                            <h3>Alt Drawdown (Su Altı) Şeridi &amp; Risk Özeti</h3>
+                            <span class="tm-panel-sub">Zirveden anlık geri çekilme (%)</span>
+                        </div>
+                        <div class="tm-dd-canvas-wrap">
+                            <canvas id="tmDrawdownCanvas"></canvas>
+                        </div>
+                        <div class="tm-dd-metrics-row">
+                            <div class="tm-dd-stat">
+                                <span class="tm-dd-stat-label">Maksimum Düşüş (MaxDD)</span>
+                                <span id="tmStatMaxDd" class="tm-dd-stat-val is-danger">--</span>
+                            </div>
+                            <div class="tm-dd-stat">
+                                <span class="tm-dd-stat-label">Dönem Zirvesi</span>
+                                <span id="tmStatPeak" class="tm-dd-stat-val is-cyan">--</span>
+                            </div>
+                            <div class="tm-dd-stat">
+                                <span class="tm-dd-stat-label">Kazanma Oranı</span>
+                                <span id="tmStatWinRate" class="tm-dd-stat-val">--</span>
+                            </div>
+                            <div class="tm-dd-stat">
+                                <span class="tm-dd-stat-label">Sharpe / Beta vs XU100</span>
+                                <span id="tmStatSharpeBeta" class="tm-dd-stat-val">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
             
             <!-- View: Time Series -->
@@ -2528,12 +3144,15 @@
         </div>
     </div>
 
-    <script src="js/i18n.js"></script>
+    <script src="js/i18n.js?v=20261208"></script>
     <script src="js/bist100_data.js"></script>
     <script src="js/data.js"></script>
     <script src="js/charts.js"></script>
     <script src="js/copilot_ui.js"></script>
-    <script src="js/app.js"></script>
-    <script src="js/fx.js"></script>
+    <script src="js/domino_map.js"></script>
+    <script src="js/boardroom.js"></script>
+    <script src="js/time_machine.js"></script>
+    <script src="js/app.js?v=20261208"></script>
+    <script src="js/fx.js?v=20261208"></script>
 </body>
 </html>

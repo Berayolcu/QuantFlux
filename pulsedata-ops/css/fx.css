@@ -872,12 +872,6 @@ body.qf-fx-off .qf-magnetic-btn {
     transform: none !important;
 }
 
-body.qf-fx-off .qf-scope-dot {
-    animation: none !important;
-    background: var(--text-muted) !important;
-    box-shadow: none !important;
-}
-
 /* --------------------------------------------------------------------------
    8. 2px Top Neon Gradient Scroll Laser (#quantflux-scroll-progress)
    -------------------------------------------------------------------------- */
@@ -1525,7 +1519,6 @@ body[data-theme="sepia"] .qf-cmd-price-tag {
     color: #0f5f73;
     background: rgba(15, 95, 115, 0.11);
     border-color: rgba(15, 95, 115, 0.3);
-}
     white-space: nowrap;
 }
 
@@ -1557,68 +1550,6 @@ body[data-theme="sepia"] .qf-cmd-price-tag {
     font-size: 0.7rem;
     color: var(--text-muted);
     background: rgba(255, 255, 255, 0.02);
-}
-
-/* --------------------------------------------------------------------------
-   14. Sidebar Live Telemetry Pulse Oscilloscope (#quantflux-telemetry-scope)
-   -------------------------------------------------------------------------- */
-#quantflux-telemetry-scope {
-    margin-bottom: 12px;
-    padding: 8px 10px 7px;
-    border-radius: 10px;
-    border: 1px solid var(--border-light);
-    background: rgba(6, 182, 212, 0.045);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-body[data-theme="light"] #quantflux-telemetry-scope {
-    background: rgba(15, 23, 42, 0.03);
-}
-
-body[data-theme="sepia"] #quantflux-telemetry-scope {
-    background: rgba(76, 58, 33, 0.05);
-}
-
-.qf-scope-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    color: var(--text-secondary);
-}
-
-.qf-scope-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--color-emerald);
-}
-
-body[data-theme="sepia"] .qf-scope-status {
-    color: #0f766e;
-}
-
-.qf-scope-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-emerald);
-    box-shadow: 0 0 8px var(--color-emerald);
-    animation: qfTickerPulse 1.6s ease-in-out infinite;
-    flex-shrink: 0;
-}
-
-.qf-scope-canvas {
-    width: 100%;
-    height: 36px;
-    display: block;
-    border-radius: 5px;
 }
 
 /* --------------------------------------------------------------------------
@@ -1808,8 +1739,7 @@ body[data-theme="sepia"] #quantflux-tour-popover {
     .view-container.active,
     .qf-stagger-in,
     .qf-aurora-blob,
-    .qf-boot-logo-ring,
-    .qf-scope-dot {
+    .qf-boot-logo-ring {
         animation: none !important;
     }
     #quantflux-cursor-spotlight,
@@ -1840,7 +1770,6 @@ body[data-theme="sepia"] #quantflux-tour-popover {
     #quantflux-ticker-tape,
     #quantflux-boot-splash,
     #quantflux-cmd-palette,
-    #quantflux-telemetry-scope,
     #quantflux-tour-overlay,
     #quantflux-tour-highlight,
     #quantflux-tour-popover,

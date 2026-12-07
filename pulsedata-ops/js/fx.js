@@ -1884,186 +1884,6 @@
     }
 
     // =========================================================================
-    // 10. SIDEBAR LIVE TELEMETRY PULSE OSCILLOSCOPE (36px Canvas)
-    // =========================================================================
-    function initSidebarOscilloscope() {
-        const sidebarFooter = document.querySelector('.sidebar-footer');
-        if (!sidebarFooter || document.getElementById('quantflux-telemetry-scope')) return;
-
-        const wrap = document.createElement('div');
-        wrap.id = 'quantflux-telemetry-scope';
-        wrap.setAttribute('aria-label', 'Canlı Sistem Telemetri Osiloskopu');
-        wrap.innerHTML =
-            '<div class="qf-scope-header">' +
-                '<span class="qf-scope-status"><span class="qf-scope-dot" aria-hidden="true"></span><span class="qf-scope-label">SİSTEM AKTİF</span></span>' +
-                '<span class="qf-scope-hz">60Hz PIT</span>' +
-            '</div>' +
-            '<canvas class="qf-scope-canvas" aria-hidden="true"></canvas>';
-
-        sidebarFooter.insertBefore(wrap, sidebarFooter.firstChild);
-
-        const canvas = wrap.querySelector('.qf-scope-canvas');
-        const statusLabel = wrap.querySelector('.qf-scope-label');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const SAMPLES = 96;
-        const buffer = new Array(SAMPLES).fill(0);
-        let phase = 0;
-        let beatCooldown = 14;
-        let rafId = null;
-        let frameSkip = 0;
-
-        function syncStatusText() {
-            if (!statusLabel) return;
-            statusLabel.textContent = isFxEnabled() ? 'SİSTEM AKTİF' : 'FX KAPALI';
-        }
-        syncStatusText();
-
-        function getScopeColors() {
-            const theme = getCurrentTheme();
-            if (theme === 'light') {
-                return { grid: 'rgba(15, 23, 42, 0.08)', stroke: '#0891b2', glow: 'rgba(8, 145, 178, 0.35)', head: '#059669' };
-            }
-            if (theme === 'sepia') {
-                return { grid: 'rgba(76, 58, 33, 0.1)', stroke: '#0f766e', glow: 'rgba(15, 118, 110, 0.35)', head: '#b4762a' };
-            }
-            return { grid: 'rgba(255, 255, 255, 0.07)', stroke: '#22d3ee', glow: 'rgba(6, 182, 212, 0.55)', head: '#10b981' };
-        }
-
-        function resizeScope() {
-            const rect = canvas.getBoundingClientRect();
-            const w = Math.max(140, Math.floor(rect.width || 200));
-            const h = 36;
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            canvas.width = Math.floor(w * dpr);
-            canvas.height = Math.floor(h * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            return { w, h };
-        }
-
-        let dims = resizeScope();
-
-        function nextSample() {
-            phase += 0.24;
-            beatCooldown -= 1;
-            let y = Math.sin(phase) * 0.12 + (Math.random() - 0.5) * 0.08;
-
-            // Realistic ECG / financial volatility spike impulse
-            if (beatCooldown <= 0) {
-                if (beatCooldown === 0) y = 0.22;
-                else if (beatCooldown === -1) y = -0.3;
-                else if (beatCooldown === -2) y = 0.92;
-                else if (beatCooldown === -3) y = -0.58;
-                else if (beatCooldown === -4) y = 0.28;
-                else {
-                    beatCooldown = 22 + Math.floor(Math.random() * 18);
-                }
-            }
-            return y;
-        }
-
-        function renderScope(advance) {
-            const colors = getScopeColors();
-            const w = dims.w;
-            const h = dims.h;
-            const midY = h * 0.54;
-
-            if (advance) {
-                buffer.shift();
-                buffer.push(nextSample());
-            }
-
-            ctx.clearRect(0, 0, w, h);
-
-            // Baseline hairline
-            ctx.beginPath();
-            ctx.moveTo(0, midY);
-            ctx.lineTo(w, midY);
-            ctx.strokeStyle = colors.grid;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-
-            // Waveform trace
-            const stepX = w / (SAMPLES - 1);
-            ctx.beginPath();
-            for (let i = 0; i < SAMPLES; i++) {
-                const x = i * stepX;
-                const y = midY - buffer[i] * (h * 0.4);
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = colors.stroke;
-            ctx.lineWidth = 1.5;
-            ctx.shadowColor = colors.glow;
-            ctx.shadowBlur = 6;
-            ctx.stroke();
-            ctx.shadowBlur = 0;
-
-            // Leading live pulse dot
-            const lastX = (SAMPLES - 1) * stepX - 1;
-            const lastY = midY - buffer[SAMPLES - 1] * (h * 0.4);
-            ctx.beginPath();
-            ctx.arc(lastX, lastY, 2.3, 0, Math.PI * 2);
-            ctx.fillStyle = colors.head;
-            ctx.fill();
-        }
-
-        // Seed initial trace
-        for (let s = 0; s < SAMPLES; s++) {
-            buffer[s] = nextSample();
-        }
-        renderScope(false);
-
-        function loop() {
-            if (document.hidden || !isFxEnabled() || isReducedMotion()) {
-                rafId = null;
-                return;
-            }
-            frameSkip = (frameSkip + 1) % 2;
-            if (frameSkip === 0) {
-                renderScope(true);
-            }
-            rafId = window.requestAnimationFrame(loop);
-        }
-
-        function startScope() {
-            syncStatusText();
-            if (rafId !== null || document.hidden || !isFxEnabled() || isReducedMotion()) return;
-            rafId = window.requestAnimationFrame(loop);
-        }
-
-        function stopScope() {
-            syncStatusText();
-            if (rafId !== null) {
-                window.cancelAnimationFrame(rafId);
-                rafId = null;
-            }
-            renderScope(false);
-        }
-
-        window.addEventListener('qf:fx-toggle', (e) => {
-            if (e.detail && e.detail.enabled) startScope();
-            else stopScope();
-        });
-
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) stopScope();
-            else startScope();
-        });
-
-        const scopeThemeObs = new MutationObserver(() => renderScope(false));
-        scopeThemeObs.observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
-
-        window.addEventListener('resize', () => {
-            dims = resizeScope();
-            renderScope(false);
-        }, { passive: true });
-
-        startScope();
-    }
-
-    // =========================================================================
     // 11. SPOTLIGHT COMMAND PALETTE (⌘K / Ctrl+K) — 100 BIST Companies Search
     // =========================================================================
     function applyThemeFromFx(themeVal) {
@@ -2180,6 +2000,9 @@
         const STATIC_COMMANDS = [
             // Terminal Views
             { group: 'Sekmeler', icon: '◈', title: 'Genel Bakış (Terminal)', sub: 'KPI kartları, What-If simülasyonu, Piotroski & Altman skorları', tag: 'Sekme', keywords: 'genel bakis overview terminal dashboard', run: () => switchTerminalTab('view-overview') },
+            { group: 'Sekmeler', icon: '🔥', title: 'Kriz Domino Haritası (BIST-100)', sub: '100 şirketlik canlı Squarified Treemap, 2 dalgalı makro şok & domino bulaşma motoru', tag: 'YENİ · 100', keywords: 'kriz domino haritasi bist100 treemap contagion bulasma makro sok stagflasyon enerji', run: () => switchTerminalTab('view-domino') },
+            { group: 'Sekmeler', icon: '⚖', title: 'Yatırım Kurulu (3 Ajanlı AI Tartışma)', sub: 'Boğa, Ayı ve Baş Stratejist 5 turluk canlı tartışma, karar ibresi ve EvalOps mührü', tag: '3 AJAN', keywords: 'yatirim kurulu boardroom 3 ajan tartisma boga ayi stratejist evalops karar ibresi', run: () => switchTerminalTab('view-boardroom') },
+            { group: 'Sekmeler', icon: '⏱', title: 'BIST Zaman Makinesi (₺100.000 Portföy Yarışı)', sub: '1–5 BIST hissesiyle gerçek günlük fiyatlı XU100 yarışı, canlı olaylar ve kurumsal karne', tag: 'YARIŞ', keywords: 'zaman makinesi time machine portfoy yarisi backtest xu100 alpha sharpe cagr rebalance 100000', run: () => switchTerminalTab('view-timemachine') },
             { group: 'Sekmeler', icon: '▤', title: 'Bilanço & Temel Analiz', sub: 'F/K, PD/DD, FD/FAVÖK, EPS ve DuPont kârlılık ayrışımı', tag: 'Sekme', keywords: 'temel analiz bilanco fundamental fk pddd', run: () => switchTerminalTab('view-fundamental') },
             { group: 'Sekmeler', icon: '🛡', title: 'Risk & Portföy (VaR)', sub: 'Student-t VaR, CVaR, Max Drawdown ve 6x6 korelasyon matrisi', tag: 'Sekme', keywords: 'risk var cvar drawdown portfoy', run: () => switchTerminalTab('view-risk') },
             { group: 'Sekmeler', icon: '⚡', title: 'Stres Testi (What-If)', sub: 'Kur şoku, maliyet artışı ve makro senaryo laboratuvarı', tag: 'Sekme', keywords: 'stres testi stress what-if kur soku', run: () => switchTerminalTab('view-stress') },
@@ -2200,7 +2023,7 @@
             } },
             { group: 'Hızlı Eylemler & Tema', icon: '🧭', title: 'Vitrin Turunu Başlat (4 Adım)', sub: 'QuantFlux’ın temel özelliklerini etkileşimli turla keşfet', tag: 'Tur', keywords: 'vitrin turu rehber tour tanitim', run: () => startQuantFluxTour() },
             { group: 'Hızlı Eylemler & Tema', icon: '▶', title: 'Açılış Animasyonunu Oynat', sub: 'Sinematik 1.3 sn terminal başlatma sekansını tekrar izle', tag: 'Splash', keywords: 'acilis animasyonu boot splash intro', run: () => playQuantFluxBootSplash(true) },
-            { group: 'Hızlı Eylemler & Tema', icon: '✦', title: 'Görsel Efektleri (FX) Aç / Kapat', sub: 'Canvas ağı, aurora, 3D eğim ve osiloskopu tek tıkla yönet', tag: 'FX', keywords: 'fx efekt performans kapat ac', run: () => setFxEnabled(!isFxEnabled()) },
+            { group: 'Hızlı Eylemler & Tema', icon: '✦', title: 'Görsel Efektleri (FX) Aç / Kapat', sub: 'Canvas ağı, aurora ve 3D eğimi tek tıkla yönet', tag: 'FX', keywords: 'fx efekt performans kapat ac', run: () => setFxEnabled(!isFxEnabled()) },
             { group: 'Hızlı Eylemler & Tema', icon: '☾', title: 'Tema: Dark Mode', sub: 'Derin finansal karanlık tema', tag: 'Tema', keywords: 'tema dark karanlik koyu mode', run: () => applyThemeFromFx('dark') },
             { group: 'Hızlı Eylemler & Tema', icon: '☀', title: 'Tema: Light Mode', sub: 'Yüksek kontrastlı aydınlık tema', tag: 'Tema', keywords: 'tema light aydinlik acik mode', run: () => applyThemeFromFx('light') },
             { group: 'Hızlı Eylemler & Tema', icon: '◐', title: 'Tema: Sepia Mode', sub: 'Göz yormayan sıcak okuma teması', tag: 'Tema', keywords: 'tema sepia sicak okuma mode', run: () => applyThemeFromFx('sepia') }
@@ -2460,6 +2283,18 @@
                 getTarget: () => document.querySelector('#view-overview .charts-grid .chart-card') || document.querySelector('.chart-card') || document.querySelector('.table-card')
             },
             {
+                title: 'BIST-100 Kriz Domino Haritası',
+                desc: '100 BIST-100 şirketini canlı Squarified Treemap üzerinde izleyin; kur, faiz, enerji ve talep şoklarıyla 2 dalgalı sektörel domino bulaşmasını anlık simüle edin.',
+                prepare: () => {},
+                getTarget: () => document.querySelector('.nav-item[data-view="view-domino"]') || document.getElementById('view-domino')
+            },
+            {
+                title: 'BIST Zaman Makinesi (Portföy Yarışı)',
+                desc: '1–5 BIST hissesinden kendi portföyünüzü oluşturup gerçek günlük kapanış fiyatlarıyla XU100 endeksine karşı canlı yarıştırın; bilanço olaylarını ve kurumsal performans karnesini inceleyin.',
+                prepare: () => {},
+                getTarget: () => document.querySelector('.nav-item[data-view="view-timemachine"]') || document.getElementById('view-timemachine')
+            },
+            {
                 title: 'EvalOps Doğrulamalı QuantFlux AI Copilot',
                 desc: 'Sağ alttaki kantitatif copilot butonuna tıklayarak aktif hissenin canlı bilançosu, Piotroski/Altman skorları ve kur şoku senaryoları hakkında çok turlu doğal dil analizi yapabilirsiniz.',
                 prepare: () => {},
@@ -2670,7 +2505,6 @@
         initMagneticTilt();
         initMagneticButtons();
         initBistTickerTape();
-        initSidebarOscilloscope();
         initCommandPalette();
         initTourButton();
         initMetricCounters();

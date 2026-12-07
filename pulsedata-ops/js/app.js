@@ -172,6 +172,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (normalizedId === 'view-overview') {
             renderOverview(liveOverview);
             if (typeof window.initOverviewCharts === 'function') window.initOverviewCharts();
+        } else if (normalizedId === 'view-domino') {
+            if (typeof window.initDominoMapView === 'function') window.initDominoMapView();
+        } else if (normalizedId === 'view-boardroom') {
+            if (typeof window.initBoardroomView === 'function') window.initBoardroomView(actTicker, liveOverview);
+        } else if (normalizedId === 'view-timemachine') {
+            if (typeof window.initTimeMachineView === 'function') window.initTimeMachineView();
         } else if (normalizedId === 'view-fundamental') {
             renderFundamentalView(liveOverview);
             if (typeof window.initFundamentalCharts === 'function') window.initFundamentalCharts();
@@ -229,6 +235,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     window.switchView = activateView;
+
+    function isDominoViewActive() {
+        const dominoView = document.getElementById('view-domino');
+        return Boolean(dominoView && dominoView.classList.contains('active'));
+    }
 
     navItems.forEach(item => {
         item.addEventListener('click', (e) => {
@@ -295,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function handleCompanySelection(selectedTicker) {
         const clean = String(selectedTicker || '').trim().toUpperCase();
-        if (!clean || clean === 'CUSTOM') return;
+        if (!clean || clean === 'CUSTOM') return false;
 
         const prevTicker = (window.QuantData && window.QuantData.activeTicker) || 'THYAO';
         const isReadyInDb = dbReadyTickers.has(clean);
@@ -309,7 +320,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isReadyInDb || hasLocalStatements) {
             await switchActiveCompany(clean);
-            return;
+            return true;
         }
 
         if (isStandaloneFileMode()) {
@@ -320,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 'warning'
             );
             if (companySelector) companySelector.value = prevTicker;
-            return;
+            return false;
         }
 
         window.showToast(`${clean} veritabanında bulunamadı; canlı 2 yıllık fiyat ve bilançosu BIST'ten çekiliyor...`, 'info');
@@ -328,12 +339,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!fetchedOk && companySelector) {
             companySelector.value = prevTicker;
         }
+        return Boolean(fetchedOk);
     }
     window.selectOrFetchBistTicker = handleCompanySelection;
 
     if (companySelector) {
-        companySelector.addEventListener('change', (e) => {
-            handleCompanySelection(e.target.value);
+        companySelector.addEventListener('change', async (e) => {
+            const wasOnDomino = isDominoViewActive();
+            const ok = await handleCompanySelection(e.target.value);
+            if (ok && wasOnDomino) {
+                activateView('view-overview');
+            }
         });
     }
 
@@ -436,12 +452,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.fetchLiveBistTicker = fetchLiveBistTicker;
 
-    function applyGlobalSearchFilter(rawQuery, triggerSwitch = false) {
+    async function applyGlobalSearchFilter(rawQuery, triggerSwitch = false) {
         const query = (rawQuery || '').trim().toLowerCase();
         const upperQuery = query.toUpperCase().replace(/\.IS$/, '');
 
         // 1. Check company match on Enter or trigger live BIST fetch for any valid BIST ticker
         if (triggerSwitch && query) {
+            const wasOnDomino = isDominoViewActive();
             const isPeriodQuery = /^\d{4}[\/\-]\d{1,2}$/.test(query);
             if (!isPeriodQuery && window.QuantData && window.QuantData.companies) {
                 const entries = Object.entries(window.QuantData.companies).filter(([k]) => k !== 'CUSTOM');
@@ -456,12 +473,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         const opt = companySelector.querySelector(`option[value="${matchedTicker}"]`);
                         if (opt) companySelector.value = matchedTicker;
                     }
-                    switchActiveCompany(matchedTicker);
+                    await switchActiveCompany(matchedTicker);
+                    if (wasOnDomino) activateView('view-overview');
                     return;
                 }
                 // If user typed a valid BIST ticker not yet in dropdown (e.g. ASELS, EREGL, TUPRS, MGROS), fetch live!
                 if (BIST_TICKER_RE.test(upperQuery) && !isStandaloneFileMode()) {
-                    fetchLiveBistTicker(upperQuery);
+                    const ok = await fetchLiveBistTicker(upperQuery);
+                    if (ok && wasOnDomino) activateView('view-overview');
                     return;
                 }
                 if (partial) {
@@ -470,11 +489,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         const opt = companySelector.querySelector(`option[value="${matchedTicker}"]`);
                         if (opt) companySelector.value = matchedTicker;
                     }
-                    switchActiveCompany(matchedTicker);
+                    await switchActiveCompany(matchedTicker);
+                    if (wasOnDomino) activateView('view-overview');
                     return;
                 }
             } else if (!isPeriodQuery && BIST_TICKER_RE.test(upperQuery) && !isStandaloneFileMode()) {
-                fetchLiveBistTicker(upperQuery);
+                const ok = await fetchLiveBistTicker(upperQuery);
+                if (ok && wasOnDomino) activateView('view-overview');
                 return;
             }
         }
@@ -529,11 +550,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     if (fetchBistBtn) {
-        fetchBistBtn.addEventListener('click', () => {
+        fetchBistBtn.addEventListener('click', async () => {
+            const wasOnDomino = isDominoViewActive();
             const val = (searchInput && searchInput.value.trim())
                 ? searchInput.value.trim()
                 : (window.QuantData && window.QuantData.activeTicker ? window.QuantData.activeTicker : '');
-            fetchLiveBistTicker(val);
+            const ok = await fetchLiveBistTicker(val);
+            if (ok && wasOnDomino) {
+                activateView('view-overview');
+            }
         });
     }
 
@@ -907,8 +932,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function switchActiveCompany(ticker) {
+    async function switchActiveCompany(ticker, options = {}) {
         if (!window.QuantData) return;
+        const { silent = false, skipDominoRerender = false } = options || {};
         const success = window.QuantData.setActiveTicker(ticker);
         if (!success) return;
 
@@ -918,7 +944,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (opt) companySelector.value = activeTicker;
         }
 
-        if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist) {
+        if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist && !silent) {
             window.setChartsLoadingState(true, `${activeTicker} verileri ve grafikleri yükleniyor...`);
         }
 
@@ -949,7 +975,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currentViewId !== 'view-overview') {
                 renderOverview(liveOverview);
             }
-            renderViewById(currentViewId, liveOverview);
+            if (!(skipDominoRerender && currentViewId === 'view-domino')) {
+                renderViewById(currentViewId, liveOverview);
+            }
 
             // Update AI Assistant Pills & Notification Popover
             updateAIAssistantPills(company, liveOverview);
@@ -957,10 +985,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderNotificationPopover();
             }
 
-            window.showToast(`${company.name} (${activeTicker}) verileri ve ekonometrik modelleri terminale bağlandı.`, 'success');
+            if (!silent) {
+                window.showToast(`${company.name} (${activeTicker}) verileri ve ekonometrik modelleri terminale bağlandı.`, 'success');
+            }
             if (window.lucide) { lucide.createIcons(); }
         } finally {
-            if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist) {
+            if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist && !silent) {
                 window.setChartsLoadingState(false);
             }
         }
@@ -4463,12 +4493,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
 
-    // 15. Initial Boot: Sync BIST-100 & Backend Company List, Resolve URL ?ticker=, Load Active Company
+    // 15. Initial Boot: Default to BIST-100 Domino Map unless ?ticker= is requested
+    const initialUrlTicker = getRequestedTickerFromUrl();
+    if (initialUrlTicker) {
+        activateView('view-overview');
+    } else if (isDominoViewActive() && typeof window.initDominoMapView === 'function') {
+        window.initDominoMapView();
+    }
+
     setTimeout(async () => {
         await syncCompaniesFromBackend();
-        const urlTicker = getRequestedTickerFromUrl();
+        const urlTicker = initialUrlTicker || getRequestedTickerFromUrl();
 
         if (urlTicker) {
+            if (isDominoViewActive()) {
+                activateView('view-overview');
+            }
             const isReadyInDb = dbReadyTickers.has(urlTicker);
             const hasLocalStatements = Boolean(
                 window.QuantData &&
@@ -4499,8 +4539,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     'warning'
                 );
             }
+
+            await switchActiveCompany('THYAO');
+            return;
         }
 
-        await switchActiveCompany('THYAO');
+        // Normal landing: stay on view-domino and silently hydrate default THYAO context in background
+        await switchActiveCompany('THYAO', { silent: true, skipDominoRerender: true });
     }, 100);
 });
