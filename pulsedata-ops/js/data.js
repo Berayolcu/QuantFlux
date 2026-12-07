@@ -34,10 +34,74 @@ function deriveDatesFromPeriod(periodStr) {
     }
 }
 
+function parsePeriodYearMonth(periodStr) {
+    const s = String(periodStr || '').trim().toUpperCase();
+    const mQ = s.match(/(\d{4})\s*Q([1-4])/);
+    if (mQ) {
+        return { year: parseInt(mQ[1], 10), months: parseInt(mQ[2], 10) * 3 };
+    }
+    const m = s.match(/(\d{4})[^\d]?(\d{1,2})?/);
+    if (!m) return { year: null, months: 12 };
+    const year = parseInt(m[1], 10);
+    if (!m[2]) return { year, months: 12 };
+    const mo = parseInt(m[2], 10);
+    if (mo <= 3) return { year, months: 3 };
+    if (mo <= 6) return { year, months: 6 };
+    if (mo <= 9) return { year, months: 9 };
+    return { year, months: 12 };
+}
+
+function annualizeFlowItem(statements, index, primaryKey, altKey) {
+    if (!Array.isArray(statements) || !statements[index]) {
+        return { value: 0, method: 'none', factor: 1.0 };
+    }
+    const st = statements[index];
+    const rawCandidate = (st[primaryKey] !== undefined && st[primaryKey] !== null)
+        ? st[primaryKey]
+        : ((altKey && st[altKey] !== undefined && st[altKey] !== null) ? st[altKey] : 0);
+    const rawVal = Number(rawCandidate) || 0;
+    const { year, months } = parsePeriodYearMonth(st.period);
+    if (months >= 12) {
+        return { value: rawVal, method: 'actual_12m', factor: 1.0 };
+    }
+    if (year !== null) {
+        let priorAnnual = null;
+        let priorSameInterim = null;
+        for (const other of statements) {
+            const { year: oy, months: om } = parsePeriodYearMonth(other.period);
+            const otherVal = Number(
+                (other[primaryKey] !== undefined && other[primaryKey] !== null)
+                    ? other[primaryKey]
+                    : ((altKey && other[altKey] !== undefined && other[altKey] !== null) ? other[altKey] : 0)
+            ) || 0;
+            if (oy === year - 1 && om === 12) priorAnnual = otherVal;
+            else if (oy === year - 1 && om === months) priorSameInterim = otherVal;
+        }
+        if (priorAnnual !== null && priorSameInterim !== null) {
+            return { value: rawVal + priorAnnual - priorSameInterim, method: 'ttm', factor: 1.0 };
+        }
+    }
+    const factor = 12.0 / months;
+    return { value: rawVal * factor, method: `annualized_${months}m_x${factor.toFixed(2)}`, factor };
+}
+
+function findSameQuarterPriorYear(statements, latestIndex = 0) {
+    if (!Array.isArray(statements) || latestIndex >= statements.length) return null;
+    const { year: ly, months: lm } = parsePeriodYearMonth(statements[latestIndex].period);
+    if (ly === null) return null;
+    for (let i = 0; i < statements.length; i++) {
+        if (i === latestIndex) continue;
+        const { year: oy, months: om } = parsePeriodYearMonth(statements[i].period);
+        if (oy === ly - 1 && om === lm) return statements[i];
+    }
+    return null;
+}
+
 /**
  * Universal Company Data Normalizer
- * Enforces strictly descending period order (statements[0] = newest quarter)
- * and conforms to the Universal Data Contract.
+ * Enforces strictly descending period order (statements[0] = newest quarter),
+ * annualizes interim (3/6/9-month) income statement flows for valuation multiples & ROE/ROA,
+ * and returns null (never fabricated constants) when a ratio denominator is <= 0.
  */
 function normalizeCompanyData(raw) {
     if (!raw) return null;
@@ -52,53 +116,52 @@ function normalizeCompanyData(raw) {
                      (Array.isArray(raw.data) ? raw.data :
                      (Array.isArray(raw.records) ? raw.records : []));
 
+    const pickNum = (obj, ...keys) => {
+        for (const k of keys) {
+            if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
+                const n = Number(obj[k]);
+                if (!Number.isNaN(n)) return n;
+            }
+        }
+        return null;
+    };
+
     const stmts = rawStmts.map((s, idx) => {
         const period = String(s.period || `Dönem ${idx + 1}`).trim();
         const dates = deriveDatesFromPeriod(period);
         const period_end_date = s.period_end_date ? String(s.period_end_date).slice(0, 10) : dates.end;
         const disclosure_date = s.disclosure_date ? String(s.disclosure_date).slice(0, 19) : dates.disc;
+        const { months } = parsePeriodYearMonth(period);
 
-        const ca = typeof s.donen_varliklar === 'number' ? s.donen_varliklar : (typeof s.currentAssets === 'number' ? s.currentAssets : (parseFloat(s.donen_varliklar || s.currentAssets) || 0));
-        const fa = typeof s.duran_varliklar === 'number' ? s.duran_varliklar : (typeof s.fixedAssets === 'number' ? s.fixedAssets : (parseFloat(s.duran_varliklar || s.fixedAssets) || 0));
-        let ta = typeof s.toplam_varliklar === 'number' ? s.toplam_varliklar : (typeof s.totalAssets === 'number' ? s.totalAssets : (parseFloat(s.toplam_varliklar || s.totalAssets) || 0));
-        if (!ta || ta === 0) ta = ca + fa;
+        const ca = pickNum(s, 'donen_varliklar', 'currentAssets') ?? 0;
+        const fa = pickNum(s, 'duran_varliklar', 'fixedAssets') ?? 0;
+        let ta = pickNum(s, 'toplam_varliklar', 'totalAssets') ?? 0;
+        if (ta <= 0 && (ca > 0 || fa > 0)) ta = ca + fa;
 
-        const stl = typeof s.kisa_vadeli_yuk === 'number' ? s.kisa_vadeli_yuk : (typeof s.shortTermLiab === 'number' ? s.shortTermLiab : (parseFloat(s.kisa_vadeli_yuk || s.shortTermLiab) || 0));
-        const ltl = typeof s.uzun_vadeli_yuk === 'number' ? s.uzun_vadeli_yuk : (typeof s.longTermLiab === 'number' ? s.longTermLiab : (parseFloat(s.uzun_vadeli_yuk || s.longTermLiab) || 0));
-        let totalLiab = typeof s.totalLiab === 'number' ? s.totalLiab : (typeof s.toplam_yukumlulukler === 'number' ? s.toplam_yukumlulukler : (parseFloat(s.totalLiab || s.toplam_yukumlulukler) || 0));
-        if (!totalLiab || totalLiab === 0) totalLiab = stl + ltl;
+        const stl = pickNum(s, 'kisa_vadeli_yuk', 'shortTermLiab') ?? 0;
+        const ltl = pickNum(s, 'uzun_vadeli_yuk', 'longTermLiab') ?? 0;
+        let totalLiab = pickNum(s, 'totalLiab', 'toplam_yukumlulukler');
+        if (totalLiab === null) totalLiab = stl + ltl;
 
-        const eq = typeof s.ozkaynaklar === 'number' ? s.ozkaynaklar : (typeof s.equity === 'number' ? s.equity : (parseFloat(s.ozkaynaklar || s.equity) || 0));
-        const rev = typeof s.net_satislar === 'number' ? s.net_satislar : (typeof s.revenue === 'number' ? s.revenue : (parseFloat(s.net_satislar || s.revenue) || 0));
-        const ni = typeof s.net_kar === 'number' ? s.net_kar : (typeof s.netIncome === 'number' ? s.netIncome : (parseFloat(s.net_kar || s.netIncome) || 0));
+        const eq = pickNum(s, 'ozkaynaklar', 'equity') ?? 0;
+        const rev = pickNum(s, 'net_satislar', 'revenue') ?? 0;
+        const ni = pickNum(s, 'net_kar', 'netIncome') ?? 0;
 
-        let ebitda = typeof s.favok === 'number' ? s.favok : (typeof s.ebitda === 'number' ? s.ebitda : (parseFloat(s.favok || s.ebitda) || 0));
-        if (!ebitda || ebitda === 0) {
+        let ebitda = pickNum(s, 'favok', 'ebitda');
+        if (ebitda === null) {
             ebitda = ni !== 0 ? Math.round(ni * 1.25) : Math.round(rev * 0.20);
         }
 
-        const costOfSales = typeof s.costOfSales === 'number' ? s.costOfSales : (typeof s.satislarin_maliyeti === 'number' ? s.satislarin_maliyeti : (parseFloat(s.costOfSales || s.satislarin_maliyeti) || (rev > 0 ? -Math.round(rev * 0.75) : 0)));
-        const grossProfit = typeof s.grossProfit === 'number' ? s.grossProfit : (typeof s.brut_kar === 'number' ? s.brut_kar : (parseFloat(s.grossProfit || s.brut_kar) || (rev > 0 ? Math.round(rev * 0.25) : 0)));
-        const operatingProfit = typeof s.operatingProfit === 'number' ? s.operatingProfit : (typeof s.esas_faaliyet_kari === 'number' ? s.esas_faaliyet_kari : (parseFloat(s.operatingProfit || s.esas_faaliyet_kari) || (ebitda > 0 ? Math.round(ebitda * 0.8) : ni)));
-
-        const cr = stl > 0 ? +(ca / stl).toFixed(2) : (s.currentRatio ? +parseFloat(s.currentRatio).toFixed(2) : 1.0);
-        const de = eq > 0 ? +(totalLiab / eq).toFixed(2) : (s.debtToEquity ? +parseFloat(s.debtToEquity).toFixed(2) : 1.0);
-        const lev = ta > 0 ? +((totalLiab / ta) * 100).toFixed(1) : (s.leverage ? +parseFloat(s.leverage).toFixed(1) : 50.0);
-        const nm = rev > 0 ? +((ni / rev) * 100).toFixed(1) : (s.netMargin ? +parseFloat(s.netMargin).toFixed(1) : 10.0);
-        const gm = rev > 0 ? +((grossProfit / rev) * 100).toFixed(1) : (s.grossMargin ? +parseFloat(s.grossMargin).toFixed(1) : 20.0);
-        const roe = eq > 0 ? +((ni / eq) * 100).toFixed(1) : (s.roe ? +parseFloat(s.roe).toFixed(1) : 15.0);
-        const roa = ta > 0 ? +((ni / ta) * 100).toFixed(1) : (s.roa ? +parseFloat(s.roa).toFixed(1) : 7.0);
-
-        const mCap = price * shares;
-        const pe = ni > 0 ? +(mCap / ni).toFixed(2) : (s.pe ? +parseFloat(s.pe).toFixed(2) : 5.0);
-        const pb = eq > 0 ? +(mCap / eq).toFixed(2) : (s.pb ? +parseFloat(s.pb).toFixed(2) : 1.0);
-        const netDebt = Math.max(0, totalLiab - ca * 0.35);
-        const ev = mCap + netDebt;
-        const evEbitda = ebitda > 0 ? +(ev / ebitda).toFixed(2) : (s.evEbitda ? +parseFloat(s.evEbitda).toFixed(2) : 6.0);
-        const eps = shares > 0 ? +(ni / shares).toFixed(2) : (s.eps ? +parseFloat(s.eps).toFixed(2) : 10.0);
+        const rawCostOfSales = pickNum(s, 'costOfSales', 'satislarin_maliyeti');
+        const rawGrossProfit = pickNum(s, 'grossProfit', 'brut_kar');
+        const costOfSales = rawCostOfSales ?? (rev > 0 ? -Math.round(rev * 0.75) : 0);
+        const grossProfit = rawGrossProfit ?? (rev > 0 ? Math.round(rev * 0.25) : 0);
+        const operatingProfit = pickNum(s, 'operatingProfit', 'esas_faaliyet_kari') ?? (ebitda > 0 ? Math.round(ebitda * 0.8) : ni);
 
         return {
             period,
+            period_months: months,
+            is_interim: months < 12,
             period_end_date,
             disclosure_date,
             donen_varliklar: ca,
@@ -113,8 +176,8 @@ function normalizeCompanyData(raw) {
             net_kar: ni,
             costOfSales,
             grossProfit,
+            grossProfitReported: rawGrossProfit !== null,
             operatingProfit,
-            // CamelCase aliases:
             currentAssets: ca,
             fixedAssets: fa,
             totalAssets: ta,
@@ -123,24 +186,43 @@ function normalizeCompanyData(raw) {
             equity: eq,
             revenue: rev,
             ebitda,
-            netIncome: ni,
-            currentRatio: cr,
-            debtToEquity: de,
-            leverage: lev,
-            netMargin: nm,
-            grossMargin: gm,
-            roe,
-            roa,
-            marketCap: mCap,
-            pe,
-            pb,
-            evEbitda,
-            eps
+            netIncome: ni
         };
     });
 
     // STRICT AUTO-SORT: Descending order (statements[0] is latest quarter)
     stmts.sort((a, b) => parsePeriodSortKey(b.period) - parsePeriodSortKey(a.period));
+
+    // Derive ratios & annualized/TTM valuation multiples without fabricated fallbacks
+    const mCap = price * shares;
+    stmts.forEach((st, idx) => {
+        const annNi = annualizeFlowItem(stmts, idx, 'net_kar', 'netIncome');
+        const annEbitda = annualizeFlowItem(stmts, idx, 'favok', 'ebitda');
+        const annRev = annualizeFlowItem(stmts, idx, 'net_satislar', 'revenue');
+        const ttmNi = annNi.value;
+        const ttmEbitda = annEbitda.value > 0 ? annEbitda.value : (ttmNi > 0 ? ttmNi * 1.25 : 0);
+        const netDebt = st.totalLiab - st.currentAssets * 0.35;
+        const ev = mCap + netDebt;
+
+        st.annualizedNetIncome = Math.round(ttmNi);
+        st.annualizedEbitda = Math.round(ttmEbitda);
+        st.annualizedRevenue = Math.round(annRev.value);
+        st.annualization_factor = +annNi.factor.toFixed(2);
+        st.annualization_method = annNi.method;
+
+        st.currentRatio = st.shortTermLiab > 0 ? +(st.currentAssets / st.shortTermLiab).toFixed(2) : null;
+        st.debtToEquity = st.equity > 0 ? +(st.totalLiab / st.equity).toFixed(2) : null;
+        st.leverage = st.totalAssets > 0 ? +((st.totalLiab / st.totalAssets) * 100).toFixed(1) : null;
+        st.netMargin = st.revenue > 0 ? +((st.netIncome / st.revenue) * 100).toFixed(1) : null;
+        st.grossMargin = st.revenue > 0 ? +((st.grossProfit / st.revenue) * 100).toFixed(1) : null;
+        st.roe = st.equity > 0 ? +((ttmNi / st.equity) * 100).toFixed(1) : null;
+        st.roa = st.totalAssets > 0 ? +((ttmNi / st.totalAssets) * 100).toFixed(1) : null;
+        st.marketCap = mCap;
+        st.pe = ttmNi > 0 ? +(mCap / ttmNi).toFixed(2) : null;
+        st.pb = st.equity > 0 ? +(mCap / st.equity).toFixed(2) : null;
+        st.evEbitda = ttmEbitda > 0 ? +(ev / ttmEbitda).toFixed(2) : null;
+        st.eps = shares > 0 ? +(ttmNi / shares).toFixed(2) : null;
+    });
 
     const periods = stmts.map(s => s.period);
 
@@ -237,6 +319,9 @@ function generateGenericCompanyData(ticker, name, sector) {
 }
 
 window.parsePeriodSortKey = parsePeriodSortKey;
+window.parsePeriodYearMonth = parsePeriodYearMonth;
+window.annualizeFlowItem = annualizeFlowItem;
+window.findSameQuarterPriorYear = findSameQuarterPriorYear;
 window.normalizeCompanyData = normalizeCompanyData;
 window.generateGenericCompanyData = generateGenericCompanyData;
 
@@ -270,7 +355,7 @@ window.QuantData = {
         "costOfSales": -384952000000.0,
         "grossProfit": 119446000000.0,
         "operatingProfit": 71425000000.0,
-        "ebitda": 89281250000.0,
+        "ebitda": 119446000000.0,
         "netIncome": 162998000000.0,
         "currentRatio": 0.94,
         "acidTest": 0.68,
@@ -299,7 +384,7 @@ window.QuantData = {
         "costOfSales": -602522000000.0,
         "grossProfit": 142908000000.0,
         "operatingProfit": 80393000000.0,
-        "ebitda": 100491250000.0,
+        "ebitda": 142908000000.0,
         "netIncome": 113357000000.0,
         "currentRatio": 1.01,
         "acidTest": 0.73,
@@ -328,7 +413,7 @@ window.QuantData = {
         "costOfSales": -799912000000.0,
         "grossProfit": 155560000000.0,
         "operatingProfit": 90129000000.0,
-        "ebitda": 112661250000.0,
+        "ebitda": 186540000000.0,
         "netIncome": 118117000000.0,
         "currentRatio": 0.99,
         "acidTest": 0.71,
@@ -357,7 +442,7 @@ window.QuantData = {
         "costOfSales": -542482000000.0,
         "grossProfit": 42587000000.0,
         "operatingProfit": -5098000000.0,
-        "ebitda": 25334100000.0,
+        "ebitda": 109375000000.0,
         "netIncome": 18766000000.0,
         "currentRatio": 0.9,
         "acidTest": 0.65,
@@ -393,7 +478,7 @@ window.QuantData = {
         "period": "2023/12",
         "currentAssets": 1712378000000.0,
         "fixedAssets": 1146587000000.0,
-        "totalAssets": 1712378000000.0,
+        "totalAssets": 2858965000000.0,
         "shortTermLiab": 1865813000000.0,
         "longTermLiab": 318880000000.0,
         "totalLiab": 2184693000000.0,
@@ -407,11 +492,11 @@ window.QuantData = {
         "currentRatio": 0.92,
         "acidTest": 0.66,
         "debtToEquity": 3.24,
-        "leverage": 127.6,
+        "leverage": 76.4,
         "netMargin": 9.7,
         "grossMargin": 18.3,
         "roe": 17.5,
-        "roa": 6.9,
+        "roa": 4.1,
         "marketCap": 578185200000.0,
         "pe": 4.91,
         "pb": 0.86,
@@ -422,7 +507,7 @@ window.QuantData = {
         "period": "2024/12",
         "currentAssets": 2338684000000.0,
         "fixedAssets": 1569468000000.0,
-        "totalAssets": 2338684000000.0,
+        "totalAssets": 3908152000000.0,
         "shortTermLiab": 2604653000000.0,
         "longTermLiab": 444835000000.0,
         "totalLiab": 3049488000000.0,
@@ -436,11 +521,11 @@ window.QuantData = {
         "currentRatio": 0.9,
         "acidTest": 0.65,
         "debtToEquity": 3.55,
-        "leverage": 130.4,
+        "leverage": 78.0,
         "netMargin": -0.3,
         "grossMargin": 14.0,
         "roe": -0.6,
-        "roa": -0.2,
+        "roa": -0.1,
         "marketCap": 578185200000.0,
         "pe": 0,
         "pb": 0.67,
@@ -451,7 +536,7 @@ window.QuantData = {
         "period": "2025/12",
         "currentAssets": 3016408000000.0,
         "fixedAssets": 2301192000000.0,
-        "totalAssets": 3016408000000.0,
+        "totalAssets": 5317600000000.0,
         "shortTermLiab": 3459611000000.0,
         "longTermLiab": 765416000000.0,
         "totalLiab": 4225027000000.0,
@@ -465,11 +550,11 @@ window.QuantData = {
         "currentRatio": 0.87,
         "acidTest": 0.63,
         "debtToEquity": 3.87,
-        "leverage": 140.1,
+        "leverage": 79.5,
         "netMargin": 1.9,
         "grossMargin": 16.3,
         "roe": 3.2,
-        "roa": 1.1,
+        "roa": 0.7,
         "marketCap": 578185200000.0,
         "pe": 16.7,
         "pb": 0.53,
@@ -480,7 +565,7 @@ window.QuantData = {
         "period": "2026/06",
         "currentAssets": 3615149000000.0,
         "fixedAssets": 2618366000000.0,
-        "totalAssets": 3615149000000.0,
+        "totalAssets": 6233515000000.0,
         "shortTermLiab": 3995224000000.0,
         "longTermLiab": 946293000000.0,
         "totalLiab": 4941517000000.0,
@@ -494,11 +579,11 @@ window.QuantData = {
         "currentRatio": 0.9,
         "acidTest": 0.65,
         "debtToEquity": 3.82,
-        "leverage": 136.7,
+        "leverage": 79.3,
         "netMargin": 4.0,
         "grossMargin": 16.8,
         "roe": 3.6,
-        "roa": 1.3,
+        "roa": 0.8,
         "marketCap": 578185200000.0,
         "pe": 12.34,
         "pb": 0.45,
@@ -525,7 +610,7 @@ window.QuantData = {
         "period": "2023/12",
         "currentAssets": 146843226000.0,
         "fixedAssets": 244956202000.0,
-        "totalAssets": 146843226000.0,
+        "totalAssets": 391799428000.0,
         "shortTermLiab": 140181632000.0,
         "longTermLiab": 72036438000.0,
         "totalLiab": 212218070000.0,
@@ -539,11 +624,11 @@ window.QuantData = {
         "currentRatio": 1.05,
         "acidTest": 0.75,
         "debtToEquity": 1.18,
-        "leverage": 144.5,
+        "leverage": 54.2,
         "netMargin": 13.1,
         "grossMargin": 26.4,
         "roe": 27.4,
-        "roa": 33.5,
+        "roa": 12.6,
         "marketCap": 833496826250.0,
         "pe": 16.92,
         "pb": 4.64,
@@ -554,7 +639,7 @@ window.QuantData = {
         "period": "2024/12",
         "currentAssets": 200137575000.0,
         "fixedAssets": 343560832000.0,
-        "totalAssets": 200137575000.0,
+        "totalAssets": 543698407000.0,
         "shortTermLiab": 196323033000.0,
         "longTermLiab": 102171128000.0,
         "totalLiab": 298494161000.0,
@@ -568,11 +653,11 @@ window.QuantData = {
         "currentRatio": 1.02,
         "acidTest": 0.73,
         "debtToEquity": 1.22,
-        "leverage": 149.1,
+        "leverage": 54.9,
         "netMargin": 4.7,
         "grossMargin": 29.1,
         "roe": 10.9,
-        "roa": 13.3,
+        "roa": 4.9,
         "marketCap": 833496826250.0,
         "pe": 31.22,
         "pb": 3.4,
@@ -583,7 +668,7 @@ window.QuantData = {
         "period": "2025/12",
         "currentAssets": 220928042000.0,
         "fixedAssets": 462296574000.0,
-        "totalAssets": 220928042000.0,
+        "totalAssets": 683224616000.0,
         "shortTermLiab": 235538153000.0,
         "longTermLiab": 129560246000.0,
         "totalLiab": 365098399000.0,
@@ -597,11 +682,11 @@ window.QuantData = {
         "currentRatio": 0.94,
         "acidTest": 0.68,
         "debtToEquity": 1.15,
-        "leverage": 165.3,
+        "leverage": 53.4,
         "netMargin": 2.8,
         "grossMargin": 27.9,
         "roe": 6.2,
-        "roa": 8.9,
+        "roa": 2.9,
         "marketCap": 833496826250.0,
         "pe": 42.48,
         "pb": 2.62,
@@ -612,7 +697,7 @@ window.QuantData = {
         "period": "2026/06",
         "currentAssets": 279305544000.0,
         "fixedAssets": 536933810000.0,
-        "totalAssets": 279305544000.0,
+        "totalAssets": 816239354000.0,
         "shortTermLiab": 294873188000.0,
         "longTermLiab": 153371880000.0,
         "totalLiab": 448245068000.0,
@@ -626,11 +711,11 @@ window.QuantData = {
         "currentRatio": 0.95,
         "acidTest": 0.68,
         "debtToEquity": 1.22,
-        "leverage": 160.5,
+        "leverage": 54.9,
         "netMargin": 3.4,
         "grossMargin": 27.9,
         "roe": 3.9,
-        "roa": 5.2,
+        "roa": 1.8,
         "marketCap": 833496826250.0,
         "pe": 57.5,
         "pb": 2.26,
@@ -768,6 +853,138 @@ window.QuantData = {
         "pb": 0.38,
         "evEbitda": 17.81,
         "eps": 0.14
+      }
+    ]
+  },
+  "PGSUS": {
+    "ticker": "PGSUS",
+    "name": "Pegasus Hava Taşımacılığı A.Ş.",
+    "sector": "Havacılık / Ulaştırma",
+    "bist": "BIST 30",
+    "price": 248.5,
+    "shares": 500000000,
+    "periods": [
+      "2023/12",
+      "2024/12",
+      "2025/12",
+      "2026/06"
+    ],
+    "data": [
+      {
+        "period": "2023/12",
+        "currentAssets": 48001577327.0,
+        "fixedAssets": 153953502230.0,
+        "totalAssets": 201955079557.0,
+        "shortTermLiab": 37183794680.0,
+        "longTermLiab": 110102098656.0,
+        "totalLiab": 147285893336.0,
+        "equity": 54669186221.0,
+        "revenue": 70531531601.0,
+        "costOfSales": -53713132638.0,
+        "grossProfit": 16818398963.0,
+        "operatingProfit": 13087349012.0,
+        "ebitda": 16359186265.0,
+        "netIncome": 20907501797.0,
+        "currentRatio": 1.29,
+        "acidTest": 1.03,
+        "debtToEquity": 2.69,
+        "leverage": 72.9,
+        "netMargin": 29.6,
+        "grossMargin": 23.8,
+        "roe": 38.2,
+        "roa": 10.4,
+        "marketCap": 124250000000.0,
+        "pe": 5.94,
+        "pb": 2.27,
+        "evEbitda": 15.57,
+        "eps": 41.82
+      },
+      {
+        "period": "2024/12",
+        "currentAssets": 69511513150.0,
+        "fixedAssets": 213808263691.0,
+        "totalAssets": 283319776841.0,
+        "shortTermLiab": 54463615723.0,
+        "longTermLiab": 153937068322.0,
+        "totalLiab": 208400684045.0,
+        "equity": 74919092796.0,
+        "revenue": 111822522278.0,
+        "costOfSales": -86596697071.0,
+        "grossProfit": 25225825207.0,
+        "operatingProfit": 20807220975.0,
+        "ebitda": 26009026218.75,
+        "netIncome": 13285437677.0,
+        "currentRatio": 1.28,
+        "acidTest": 1.02,
+        "debtToEquity": 2.78,
+        "leverage": 73.6,
+        "netMargin": 11.9,
+        "grossMargin": 22.6,
+        "roe": 17.7,
+        "roa": 4.7,
+        "marketCap": 124250000000.0,
+        "pe": 9.35,
+        "pb": 1.66,
+        "evEbitda": 11.85,
+        "eps": 26.57
+      },
+      {
+        "period": "2025/12",
+        "currentAssets": 90234819051.0,
+        "fixedAssets": 319933391626.0,
+        "totalAssets": 410168210677.0,
+        "shortTermLiab": 88019782755.0,
+        "longTermLiab": 205294556815.0,
+        "totalLiab": 293314339570.0,
+        "equity": 116853871107.0,
+        "revenue": 154127554444.0,
+        "costOfSales": -127931805322.0,
+        "grossProfit": 26195749122.0,
+        "operatingProfit": 11707541095.0,
+        "ebitda": 14634426368.75,
+        "netIncome": 13750218852.0,
+        "currentRatio": 1.03,
+        "acidTest": 0.82,
+        "debtToEquity": 2.51,
+        "leverage": 71.5,
+        "netMargin": 8.9,
+        "grossMargin": 17.0,
+        "roe": 11.8,
+        "roa": 3.4,
+        "marketCap": 124250000000.0,
+        "pe": 9.04,
+        "pb": 1.06,
+        "evEbitda": 26.37,
+        "eps": 27.5
+      },
+      {
+        "period": "2026/06",
+        "currentAssets": 91421290000.0,
+        "fixedAssets": 349052366000.0,
+        "totalAssets": 440473656000.0,
+        "shortTermLiab": 108239055000.0,
+        "longTermLiab": 219574337000.0,
+        "totalLiab": 327813392000.0,
+        "equity": 112660264000.0,
+        "revenue": 78468731000.0,
+        "costOfSales": -80684011000.0,
+        "grossProfit": -2215280000.0,
+        "operatingProfit": -6518123000.0,
+        "ebitda": -4888592250.0,
+        "netIncome": -12551835000.0,
+        "currentRatio": 0.84,
+        "acidTest": 0.67,
+        "debtToEquity": 2.91,
+        "leverage": 74.4,
+        "netMargin": -16.0,
+        "grossMargin": -2.8,
+        "roe": -11.1,
+        "roa": -2.8,
+        "marketCap": 124250000000.0,
+        "pe": 5.4,
+        "pb": 1.1,
+        "evEbitda": 8.5,
+        "eps": -25.1
       }
     ]
   }
@@ -1865,7 +2082,7 @@ window.QuantData = {
     "costOfSales": -384952000000.0,
     "grossProfit": 119446000000.0,
     "operatingProfit": 71425000000.0,
-    "ebitda": 89281250000.0,
+    "ebitda": 119446000000.0,
     "netIncome": 162998000000.0,
     "currentRatio": 0.94,
     "acidTest": 0.68,
@@ -1894,7 +2111,7 @@ window.QuantData = {
     "costOfSales": -602522000000.0,
     "grossProfit": 142908000000.0,
     "operatingProfit": 80393000000.0,
-    "ebitda": 100491250000.0,
+    "ebitda": 142908000000.0,
     "netIncome": 113357000000.0,
     "currentRatio": 1.01,
     "acidTest": 0.73,
@@ -1923,7 +2140,7 @@ window.QuantData = {
     "costOfSales": -799912000000.0,
     "grossProfit": 155560000000.0,
     "operatingProfit": 90129000000.0,
-    "ebitda": 112661250000.0,
+    "ebitda": 186540000000.0,
     "netIncome": 118117000000.0,
     "currentRatio": 0.99,
     "acidTest": 0.71,
@@ -1952,7 +2169,7 @@ window.QuantData = {
     "costOfSales": -542482000000.0,
     "grossProfit": 42587000000.0,
     "operatingProfit": -5098000000.0,
-    "ebitda": 25334100000.0,
+    "ebitda": 109375000000.0,
     "netIncome": 18766000000.0,
     "currentRatio": 0.9,
     "acidTest": 0.65,
@@ -1972,7 +2189,7 @@ window.QuantData = {
     baseNetIncome: 18766000000.0,
     baseEquity: 1018453000000.0,
     baseTotalAssets: 2360037000000.0,
-    baseEbitda: 25334100000.0,
+    baseEbitda: 109375000000.0,
     getActiveCompany: function() {
         if (!this.companies[this.activeTicker]) {
             this.companies[this.activeTicker] = window.generateGenericCompanyData(this.activeTicker);
@@ -1981,7 +2198,12 @@ window.QuantData = {
     },
     setActiveTicker: function(ticker) {
         if (!ticker) return false;
-        const t = String(ticker).toUpperCase();
+        let t = String(ticker).toUpperCase();
+        if (t === 'PEGASUS' && this.companies['PGSUS']) {
+            t = 'PGSUS';
+        } else if (t === 'PGSUS' && !this.companies['PGSUS'] && this.companies['PEGASUS']) {
+            this.companies['PGSUS'] = this.companies['PEGASUS'];
+        }
         if (!this.companies[t]) {
             this.companies[t] = window.generateGenericCompanyData(t);
         }
@@ -2010,28 +2232,38 @@ window.QuantData = {
         const latest = data[0];
         const prev = data.length > 1 ? data[1] : latest;
 
-        // Current period metrics
-        const ca_t = latest.currentAssets || latest.donen_varliklar || 0;
-        const fa_t = latest.fixedAssets || latest.duran_varliklar || 0;
-        const ta_t = latest.totalAssets || latest.toplam_varliklar || (ca_t + fa_t) || 1;
-        const stl_t = latest.shortTermLiab || latest.kisa_vadeli_yuk || 0;
-        const ltl_t = latest.longTermLiab || latest.uzun_vadeli_yuk || 0;
-        const totalLiab_t = latest.totalLiab || (stl_t + ltl_t);
-        const eq_t = latest.equity || latest.ozkaynaklar || 0;
-        const rev_t = latest.revenue || latest.net_satislar || 0;
-        const gp_t = latest.grossProfit || latest.brut_kar || (rev_t * 0.25);
-        const ebitda_t = latest.ebitda || latest.favok || (latest.netIncome * 1.25) || 0;
-        const ni_t = latest.netIncome || latest.net_kar || 0;
+        // Current period metrics (flow items annualized for apples-to-apples comparison)
+        const ca_t = latest.currentAssets ?? latest.donen_varliklar ?? 0;
+        const fa_t = latest.fixedAssets ?? latest.duran_varliklar ?? 0;
+        const ta_t = (latest.totalAssets ?? latest.toplam_varliklar ?? 0) || (ca_t + fa_t) || 1;
+        const stl_t = latest.shortTermLiab ?? latest.kisa_vadeli_yuk ?? 0;
+        const ltl_t = latest.longTermLiab ?? latest.uzun_vadeli_yuk ?? 0;
+        const totalLiab_t = latest.totalLiab ?? (stl_t + ltl_t);
+        const eq_t = latest.equity ?? latest.ozkaynaklar ?? 0;
+        const annRevT = annualizeFlowItem(data, 0, 'net_satislar', 'revenue');
+        const annEbT = annualizeFlowItem(data, 0, 'favok', 'ebitda');
+        const annNiT = annualizeFlowItem(data, 0, 'net_kar', 'netIncome');
+        const rev_t = annRevT.value;
+        const ebitda_t = annEbT.value;
+        const ni_t = annNiT.value;
 
         // Previous period metrics
-        const ca_p = prev.currentAssets || prev.donen_varliklar || 0;
-        const fa_p = prev.fixedAssets || prev.duran_varliklar || 0;
-        const ta_p = prev.totalAssets || prev.toplam_varliklar || (ca_p + fa_p) || 1;
-        const stl_p = prev.shortTermLiab || prev.kisa_vadeli_yuk || 0;
-        const ltl_p = prev.longTermLiab || prev.uzun_vadeli_yuk || 0;
-        const rev_p = prev.revenue || prev.net_satislar || 0;
-        const gp_p = prev.grossProfit || prev.brut_kar || (rev_p * 0.25);
-        const ni_p = prev.netIncome || prev.net_kar || 0;
+        const ca_p = prev.currentAssets ?? prev.donen_varliklar ?? 0;
+        const fa_p = prev.fixedAssets ?? prev.duran_varliklar ?? 0;
+        const ta_p = (prev.totalAssets ?? prev.toplam_varliklar ?? 0) || (ca_p + fa_p) || 1;
+        const stl_p = prev.shortTermLiab ?? prev.kisa_vadeli_yuk ?? 0;
+        const ltl_p = prev.longTermLiab ?? prev.uzun_vadeli_yuk ?? 0;
+        const hasPrev = data.length > 1;
+        const annRevP = hasPrev ? annualizeFlowItem(data, 1, 'net_satislar', 'revenue') : annRevT;
+        const annNiP = hasPrev ? annualizeFlowItem(data, 1, 'net_kar', 'netIncome') : annNiT;
+        const rev_p = annRevP.value;
+        const ni_p = annNiP.value;
+
+        const gp_t_raw = (latest.grossProfitReported === false) ? null : (latest.brut_kar ?? latest.grossProfit);
+        const gp_p_raw = (prev.grossProfitReported === false) ? null : (prev.brut_kar ?? prev.grossProfit);
+        const grossProfitAvailable = (gp_t_raw != null) && (!hasPrev || gp_p_raw != null);
+        const gp_t = grossProfitAvailable ? Number(gp_t_raw) * annNiT.factor : null;
+        const gp_p = grossProfitAvailable ? (hasPrev ? Number(gp_p_raw) * annNiP.factor : gp_t) : null;
 
         // --- Piotroski F-Score (9 Kriter) ---
         // 1. Kârlılık (4 Kriter)
@@ -2053,27 +2285,34 @@ window.QuantData = {
 
         const crit5 = prev !== latest ? (lev_t <= lev_p) : (lev_t < 0.45);
         const crit6 = prev !== latest ? (cr_t >= cr_p) : (cr_t >= 1.0);
-        const crit7 = true; // No dilution
-        const levScore = (crit5 ? 1 : 0) + (crit6 ? 1 : 0) + (crit7 ? 1 : 0);
+        const shares_t = latest.odenmis_sermaye ?? latest.shares_outstanding;
+        const shares_p = prev !== latest ? (prev.odenmis_sermaye ?? prev.shares_outstanding) : null;
+        const dilutionAvailable = shares_t != null && shares_p != null && Number(shares_p) > 0;
+        const crit7 = dilutionAvailable ? (Number(shares_t) <= Number(shares_p)) : null;
+        const levMax = dilutionAvailable ? 3 : 2;
+        const levScore = (crit5 ? 1 : 0) + (crit6 ? 1 : 0) + (crit7 === true ? 1 : 0);
 
-        // 3. Operasyonel Verimlilik (2 Kriter)
-        const gm_t = rev_t > 0 ? (gp_t / rev_t) : 0;
-        const gm_p = prev !== latest ? (gp_p / rev_p) : 0;
+        // 3. Operasyonel Verimlilik (1 veya 2 Kriter)
+        const gm_t = (grossProfitAvailable && rev_t > 0) ? (gp_t / rev_t) : null;
+        const gm_p = (grossProfitAvailable && prev !== latest && rev_p > 0) ? (gp_p / rev_p) : null;
         const at_t = ta_t > 0 ? (rev_t / ta_t) : 0;
         const at_p = ta_p > 0 ? (rev_p / ta_p) : 0;
 
-        const crit8 = prev !== latest ? (gm_t >= gm_p) : (gm_t > 0.15);
+        const crit8 = grossProfitAvailable ? (prev !== latest ? (gm_t >= gm_p) : (gm_t > 0.15)) : null;
         const crit9 = prev !== latest ? (at_t >= at_p) : (at_t > 0.30);
-        const effScore = (crit8 ? 1 : 0) + (crit9 ? 1 : 0);
+        const effMax = grossProfitAvailable ? 2 : 1;
+        const effScore = (crit8 === true ? 1 : 0) + (crit9 ? 1 : 0);
 
         const totalPiotroski = profScore + levScore + effScore;
+        const maxPiotroski = 4 + levMax + effMax;
+        const pctPiotroski = maxPiotroski > 0 ? Math.round((totalPiotroski / maxPiotroski) * 100) : 0;
 
         let verdict = "Sağlıklı / Dengeli Bilanço";
         let badgeColor = "cyan";
-        if (totalPiotroski >= 8) {
+        if (pctPiotroski >= 80) {
             verdict = "Mükemmel Finansal Sağlık";
             badgeColor = "emerald";
-        } else if (totalPiotroski < 5) {
+        } else if (pctPiotroski < 55) {
             verdict = "Zayıf / Bozulma Riski";
             badgeColor = "rose";
         }
@@ -2084,7 +2323,7 @@ window.QuantData = {
         const x1 = nwc / ta_t;
         const x2 = eq_t / ta_t;
         const x3 = ebitda_t / ta_t;
-        const x4 = totalLiab_t > 0 ? (eq_t / totalLiab_t) : 1.0;
+        const x4 = totalLiab_t > 0 ? (eq_t / totalLiab_t) : (eq_t > 0 ? 10.0 : 0.0);
 
         const zScore = +(6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4).toFixed(2);
 
@@ -2099,7 +2338,7 @@ window.QuantData = {
             zoneTr = "RİSKLİ / İFLAS BÖLGESİ";
             desc = "Yüksek borçluluk ve yetersiz işletme sermayesi. Temerrüt riski mevcuttur.";
             zColor = "rose";
-        } else if (zScore <= 2.60) {
+        } else if (zScore < 2.60) {
             zone = "Grey";
             zoneTr = "GRİ BÖLGE (DİKKAT)";
             desc = "Orta seviye finansal stres. Borçlanma ve likidite yakından izlenmeli.";
@@ -2109,10 +2348,16 @@ window.QuantData = {
         return {
             piotroski_f: {
                 score: totalPiotroski,
-                max_score: 9,
-                percentage: Math.round((totalPiotroski / 9) * 100),
+                max_score: maxPiotroski,
+                full_scale_max: 9,
+                percentage: pctPiotroski,
                 verdict: verdict,
                 badge_color: badgeColor,
+                assumptions: {
+                    cfo_is_proxy: true,
+                    cfo_source: "ebitda_proxy",
+                    dilution_data_available: dilutionAvailable
+                },
                 categories: {
                     profitability: {
                         name: "Kârlılık Kriterleri",
@@ -2120,28 +2365,28 @@ window.QuantData = {
                         max: 4,
                         items: [
                             { name: "Net Kâr Pozitif", passed: crit1, value: `₺${(ni_t / 1e9).toFixed(1)} Mrd` },
-                            { name: "Faaliyet Nakit Akışı Pozitif (CFO > 0)", passed: crit2, value: `₺${(cfo_t / 1e9).toFixed(1)} Mrd` },
-                            { name: "Aktif Kârlılığı Artışı (ΔROA > 0)", passed: crit3, value: `%${(roa_t * 100).toFixed(1)}` },
-                            { name: "Kâr Kalitesi (CFO > Net Kâr)", passed: crit4, value: "CFO > Kâr" }
+                            { name: "Faaliyet Nakit Akışı Pozitif (FAVÖK Proxy)", passed: crit2, is_proxy: true, value: `₺${(cfo_t / 1e9).toFixed(1)} Mrd*` },
+                            { name: "Aktif Kârlılığı Artışı (ΔROA ≥ 0)", passed: crit3, value: `%${(roa_t * 100).toFixed(1)}` },
+                            { name: "Kâr Kalitesi (CFO > Net Kâr, FAVÖK Proxy)", passed: crit4, is_proxy: true, value: crit4 ? "CFO > Kâr (Proxy)" : "CFO ≤ Kâr (Proxy)" }
                         ]
                     },
                     leverage: {
                         name: "Kaldıraç & Likidite",
                         score: levScore,
-                        max: 3,
+                        max: levMax,
                         items: [
                             { name: "Uzun Vadeli Kaldıraç Azalışı (ΔKaldıraç ≤ 0)", passed: crit5, value: `%${(lev_t * 100).toFixed(1)}` },
                             { name: "Cari Oran İyileşmesi (ΔCari Oran ≥ 0)", passed: crit6, value: `${cr_t.toFixed(2)}x` },
-                            { name: "Hisse Seyrelmesi Yok (Sermaye İhracı)", passed: crit7, value: "0 Dilution" }
+                            { name: "Hisse Seyrelmesi Yok (Sermaye İhracı)", passed: crit7, status: dilutionAvailable ? (crit7 ? 'passed' : 'failed') : 'unavailable', value: dilutionAvailable ? (crit7 ? "Seyrelme Yok" : "İhraç Var") : "Veri Yok (Hariç)" }
                         ]
                     },
                     efficiency: {
                         name: "Operasyonel Verimlilik",
                         score: effScore,
-                        max: 2,
+                        max: effMax,
                         items: [
-                            { name: "Brüt Kâr Marjı Artışı (ΔBrüt Marj ≥ 0)", passed: crit8, value: `%${(gm_t * 100).toFixed(1)}` },
-                            { name: "Aktif Devir Hızı Artışı (ΔDevir Hızı ≥ 0)", passed: crit9, value: `${at_t.toFixed(2)}x` }
+                            { name: "Brüt Kâr Marjı Artışı (ΔBrüt Marj ≥ 0)", passed: crit8, status: grossProfitAvailable ? (crit8 ? 'passed' : 'failed') : 'unavailable', value: grossProfitAvailable && gm_t !== null ? `%${(gm_t * 100).toFixed(1)}` : "Veri Yok (Hariç)" },
+                            { name: "Aktif Devir Hızı Artışı (ΔDevir Hızı ≥ 0)", passed: crit9, status: crit9 ? 'passed' : 'failed', value: `${at_t.toFixed(2)}x` }
                         ]
                     }
                 }
@@ -2170,6 +2415,9 @@ window.QuantData = {
     if (window.QuantData && window.QuantData.companies) {
         for (const [ticker, comp] of Object.entries(window.QuantData.companies)) {
             window.QuantData.companies[ticker] = normalizeCompanyData(comp);
+        }
+        if (window.QuantData.companies['PGSUS']) {
+            window.QuantData.companies['PEGASUS'] = window.QuantData.companies['PGSUS'];
         }
         // Set initial assets from activeTicker (now descending!)
         const activeComp = window.QuantData.getActiveCompany();

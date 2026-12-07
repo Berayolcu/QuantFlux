@@ -1,6 +1,73 @@
-// Chart configurations for QuantFlux Analytics (v3.2)
-Chart.defaults.color = '#a1a1aa';
-Chart.defaults.font.family = 'Inter';
+// Chart configurations for QuantFlux Analytics (v3.3)
+function getChartThemeColors() {
+    const bodyEl = document.body || document.documentElement;
+    const cs = (typeof window.getComputedStyle === 'function' && bodyEl) ? window.getComputedStyle(bodyEl) : null;
+    const theme = bodyEl ? (bodyEl.getAttribute('data-theme') || 'dark') : 'dark';
+    const isLightOrSepia = theme === 'light' || theme === 'sepia';
+
+    const readVar = (name, fallback) => {
+        if (!cs) return fallback;
+        const val = cs.getPropertyValue(name);
+        return (val && val.trim()) ? val.trim() : fallback;
+    };
+
+    return {
+        theme,
+        isLightOrSepia,
+        textPrimary: readVar('--text-primary', isLightOrSepia ? '#0f172a' : '#f4f4f5'),
+        textSecondary: readVar('--text-secondary', isLightOrSepia ? '#475569' : '#a1a1aa'),
+        textMuted: readVar('--text-muted', isLightOrSepia ? '#64748b' : '#71717a'),
+        gridColor: isLightOrSepia ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.06)',
+        borderColor: readVar('--border-light', isLightOrSepia ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.08)'),
+    };
+}
+window.getChartThemeColors = getChartThemeColors;
+
+function syncChartJsThemeDefaults() {
+    if (typeof Chart === 'undefined') return getChartThemeColors();
+    const tc = getChartThemeColors();
+    Chart.defaults.color = tc.textSecondary;
+    Chart.defaults.borderColor = tc.gridColor;
+    Chart.defaults.font.family = 'Inter';
+    if (Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+        Chart.defaults.plugins.legend.labels.color = tc.textSecondary;
+    }
+    return tc;
+}
+
+if (typeof Chart !== 'undefined') {
+    syncChartJsThemeDefaults();
+    Chart.register({
+        id: 'quantfluxThemeSync',
+        beforeInit(chart) {
+            const tc = syncChartJsThemeDefaults();
+            const opts = chart.options || {};
+            if (opts.plugins && opts.plugins.legend && opts.plugins.legend.labels) {
+                opts.plugins.legend.labels.color = tc.textSecondary;
+            }
+            if (opts.scales) {
+                Object.values(opts.scales).forEach((scale) => {
+                    if (!scale || typeof scale !== 'object') return;
+                    if (scale.grid) scale.grid.color = tc.gridColor;
+                    scale.ticks = scale.ticks || {};
+                    scale.ticks.color = tc.textSecondary;
+                    if (scale.title) scale.title.color = tc.textMuted;
+                });
+            }
+        }
+    });
+}
+
+function chartEscapeHtml(val) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(val);
+    if (val === null || val === undefined) return '';
+    return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 let timeSeriesChart = null;
 let varDistChart = null;
@@ -14,15 +81,54 @@ let esCarChart = null;
 let mfAttrChart = null;
 let stressMcChart = null;
 
-// Main Chart Initializer
-function initCharts() {
-    initOverviewCharts();
-    initTimeseriesDeepChart();
-    initRiskCharts();
-    initFundamentalCharts();
-    initEventStudyCharts();
-    initMultiFactorCharts();
-    initStressCharts(0, 0, 0, 0);
+// Main Chart Initializer (lazy-aware: refreshes only the active visible tab unless forceAll=true)
+function initCharts(forceAll = false) {
+    syncChartJsThemeDefaults();
+    if (forceAll) {
+        initOverviewCharts();
+        initTimeseriesDeepChart();
+        initRiskCharts();
+        initFundamentalCharts();
+        initEventStudyCharts();
+        initMultiFactorCharts();
+        initStressCharts(0, 0, 0, 0);
+        return;
+    }
+    const activeViewEl = document.querySelector('.view-container.active');
+    const activeViewId = (activeViewEl && activeViewEl.id) ? activeViewEl.id : 'view-overview';
+    if (activeViewId === 'view-overview') initOverviewCharts();
+    else if (activeViewId === 'view-timeseries') initTimeseriesDeepChart();
+    else if (activeViewId === 'view-risk') initRiskCharts();
+    else if (activeViewId === 'view-fundamental') initFundamentalCharts();
+    else if (activeViewId === 'view-eventstudy') initEventStudyCharts();
+    else if (activeViewId === 'view-multifactor') initMultiFactorCharts();
+    else if (activeViewId === 'view-stress') initStressCharts(0, 0, 0, 0);
+    else initOverviewCharts();
+}
+
+// Chart Loading Overlay Controller (prevents broken/empty flashes during live BIST fetch or ticker switch)
+function setChartsLoadingState(isLoading, message) {
+    const ids = ['overviewTrendLoading', 'overviewDistLoading', 'tsDeepLoading'];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = isLoading ? 'flex' : 'none';
+        if (message) {
+            const txt = el.querySelector('.chart-loading-text');
+            if (txt) txt.textContent = message;
+        }
+    });
+}
+window.setChartsLoadingState = setChartsLoadingState;
+
+function _formatShortChartDate(rawLabel) {
+    const s = String(rawLabel || '').trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return s;
+    const monthsTr = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const moIdx = parseInt(m[2], 10) - 1;
+    const moStr = (moIdx >= 0 && moIdx < 12) ? monthsTr[moIdx] : m[2];
+    return `${m[3]} ${moStr} ${m[1].slice(2)}`;
 }
 
 // 1. Overview Charts
@@ -56,12 +162,17 @@ function initOverviewCharts() {
             : dataList.slice().reverse();
 
         const labels = chronList.map(d => d.period);
-        const sales = chronList.map(d => ((d.net_satislar || d.revenue || (d.donen_varliklar || d.currentAssets || 1e9) * 1.5)) / 1e9);
-        const netIncome = chronList.map(d => ((d.net_kar !== undefined ? d.net_kar : d.netIncome) || 0) / 1e9);
+        const sales = chronList.map(d => {
+            const rawRev = d.net_satislar ?? d.revenue;
+            return (rawRev != null ? Number(rawRev) : 0) / 1e9;
+        });
+        const netIncome = chronList.map(d => {
+            const rawNi = d.net_kar ?? d.netIncome;
+            return (rawNi != null ? Number(rawNi) : 0) / 1e9;
+        });
 
-        // Forecast projection next 2 periods dynamically computed
-        const lastNet = netIncome[netIncome.length - 1] || 10;
-        const lastSales = sales[sales.length - 1] || 50;
+        // Forecast projection next 2 periods dynamically computed (preserves 0 and negative values)
+        const lastNet = netIncome.length > 0 ? netIncome[netIncome.length - 1] : 0;
 
         const latestPeriodStr = chronList[chronList.length - 1] ? chronList[chronList.length - 1].period : '';
         let f1 = 'T+1 Projeksiyon';
@@ -84,9 +195,13 @@ function initOverviewCharts() {
         
         const salesHist = [...sales, null, null];
         const netHist = [...netIncome, null, null];
-        const netForecast = [...Array(netIncome.length - 1).fill(null), lastNet, lastNet * 1.12, lastNet * 1.25];
-        const upperCI = [...Array(netIncome.length - 1).fill(null), lastNet, lastNet * 1.12 * 1.10, lastNet * 1.25 * 1.14];
-        const lowerCI = [...Array(netIncome.length - 1).fill(null), lastNet, lastNet * 1.12 * 0.90, lastNet * 1.25 * 0.86];
+        const f1Net = lastNet * 1.12;
+        const f2Net = lastNet * 1.25;
+        const f1Band = Math.max(Math.abs(f1Net) * 0.10, 0.5);
+        const f2Band = Math.max(Math.abs(f2Net) * 0.14, 0.8);
+        const netForecast = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net, f2Net];
+        const upperCI = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net + f1Band, f2Net + f2Band];
+        const lowerCI = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net - f1Band, f2Net - f2Band];
 
         if (timeSeriesChart) timeSeriesChart.destroy();
         timeSeriesChart = new Chart(tsCtx.getContext('2d'), {
@@ -148,59 +263,132 @@ function initOverviewCharts() {
                     legend: { position: 'top', labels: { filter: (item) => !item.text.includes('Band') } },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ₺${ctx.parsed.y ? ctx.parsed.y.toFixed(2) : '--'} Mrd`
+                            label: (ctx) => `${ctx.dataset.label}: ₺${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) : '--'} Mrd`
                         }
                     }
                 },
                 scales: {
                     y: { grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: '₺ Milyar', color: '#71717a' } },
-                    x: { grid: { color: 'rgba(255,255,255,0.05)' } }
+                    x: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: {
+                            autoSkip: true,
+                            maxTicksLimit: 10,
+                            maxRotation: 30,
+                            minRotation: 0,
+                            autoSkipPadding: 14
+                        }
+                    }
                 }
             }
         });
         window.TimeSeriesChart = timeSeriesChart;
+
+        const trendMetaEl = document.getElementById('overviewTrendMeta');
+        if (trendMetaEl) {
+            const actTicker = (company && company.ticker) || (window.QuantData && window.QuantData.activeTicker) || '';
+            const liveOv = (window.QuantData && window.QuantData.liveOverview && window.QuantData.liveOverview[actTicker]) || null;
+            const srcShort = liveOv && liveOv.has_user_csv
+                ? 'Kullanıcı CSV + BIST'
+                : ((liveOv && liveOv.has_live_bist) ? 'BIST Canlı' : 'Yerel Veri');
+            const barInfo = (liveOv && liveOv.price_bars_count > 0) ? ` · ${liveOv.price_bars_count} İşlem Günü` : '';
+            trendMetaEl.textContent = `${chronList.length} Dönem Bilanço | Son Dönem: ${latestPeriodStr || '--'}${barInfo} | Kaynak: ${srcShort}`;
+        }
     }
 
     const varCtx = toggleEmptyState('varDistContainer', 'varDistChart');
     if (varCtx) {
-        const xValues = [];
-        const yValues = [];
-        for(let i = -4; i <= 4; i += 0.1) {
-            xValues.push(i.toFixed(1));
-            const y = (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * i * i);
-            yValues.push(y);
-        }
+        const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
+        const dataList = (company && company.data) ? company.data : (window.QuantData.assets || []);
+        const latest = dataList[0] || {};
 
-        const pointColors = xValues.map(v => parseFloat(v) < -1.65 ? '#f43f5e' : 'rgba(6, 182, 212, 0.5)');
+        const ca = Number(((latest.donen_varliklar ?? latest.currentAssets ?? 0) / 1e9).toFixed(2));
+        const fa = Number(((latest.duran_varliklar ?? latest.fixedAssets ?? 0) / 1e9).toFixed(2));
+        const stl = Number(((latest.kisa_vadeli_yuk ?? latest.shortTermLiab ?? 0) / 1e9).toFixed(2));
+        const ltl = Number(((latest.uzun_vadeli_yuk ?? latest.longTermLiab ?? 0) / 1e9).toFixed(2));
+        const eq = Number(((latest.ozkaynaklar ?? latest.equity ?? 0) / 1e9).toFixed(2));
+        const totalAktif = Math.max(0.01, ca + fa);
+        const totalPasif = Math.max(0.01, stl + ltl + eq);
 
         if (varDistChart) varDistChart.destroy();
         varDistChart = new Chart(varCtx.getContext('2d'), {
             type: 'bar',
             data: {
-                labels: xValues,
-                datasets: [{
-                    label: 'Getiri Dağılımı (Normal)',
-                    data: yValues,
-                    backgroundColor: pointColors,
-                    borderWidth: 0,
-                    barPercentage: 1.0,
-                    categoryPercentage: 1.0
-                }]
+                labels: ['Aktifler (Varlıklar)', 'Pasifler (Kaynaklar)'],
+                datasets: [
+                    {
+                        label: 'Dönen Varlıklar',
+                        data: [ca, 0],
+                        backgroundColor: '#38bdf8',
+                        borderRadius: 4,
+                        stack: 'bilanco'
+                    },
+                    {
+                        label: 'Duran Varlıklar',
+                        data: [fa, 0],
+                        backgroundColor: '#0284c7',
+                        borderRadius: 4,
+                        stack: 'bilanco'
+                    },
+                    {
+                        label: 'Kısa Vadeli Yük.',
+                        data: [0, stl],
+                        backgroundColor: '#f43f5e',
+                        borderRadius: 4,
+                        stack: 'bilanco'
+                    },
+                    {
+                        label: 'Uzun Vadeli Yük.',
+                        data: [0, ltl],
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 4,
+                        stack: 'bilanco'
+                    },
+                    {
+                        label: 'Özkaynaklar',
+                        data: [0, eq],
+                        backgroundColor: '#10b981',
+                        borderRadius: 4,
+                        stack: 'bilanco'
+                    }
+                ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: false }
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 10, padding: 10, font: { size: 10 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const val = ctx.parsed.y;
+                                if (!val) return null;
+                                const denom = ctx.dataIndex === 0 ? totalAktif : totalPasif;
+                                const pct = ((val / denom) * 100).toFixed(1);
+                                return `${ctx.dataset.label}: ₺${val.toFixed(1)} Mrd (%${pct})`;
+                            }
+                        }
+                    }
                 },
                 scales: {
-                    x: { display: false },
-                    y: { display: false }
+                    x: { stacked: true, grid: { display: false } },
+                    y: {
+                        stacked: true,
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        title: { display: true, text: '₺ Milyar', color: '#71717a' }
+                    }
                 }
             }
         });
         window.VarDistChart = varDistChart;
+
+        const distMetaEl = document.getElementById('overviewDistMeta');
+        if (distMetaEl) {
+            distMetaEl.textContent = `Son Dönem: ${latest.period || '--'} | Toplam Aktif: ₺${totalAktif.toFixed(1)} Mrd`;
+        }
     }
 }
 
@@ -261,11 +449,14 @@ function initFundamentalCharts() {
         const latest = (company && company.data && company.data[0]) ? company.data[0] : null;
 
         if (latest) {
-            const rev = ((latest.net_satislar || latest.revenue || 0) / 1e9) || 100;
-            const cost = (Math.abs(latest.satislarin_maliyeti || latest.costOfSales || 0) / 1e9) || 70;
-            const gp = ((latest.brut_kar || latest.grossProfit || 0) / 1e9) || (rev - cost);
-            const op = ((latest.faaliyet_kari || latest.operatingProfit || 0) / 1e9) || (gp * 0.6);
-            const ni = ((latest.net_kar || latest.netIncome || 0) / 1e9) || (op * 0.8);
+            const rev = Number(latest.net_satislar ?? latest.revenue ?? 0) / 1e9;
+            const costRaw = latest.satislarin_maliyeti ?? latest.costOfSales;
+            const cost = costRaw != null ? Math.abs(Number(costRaw)) / 1e9 : 0;
+            const gpRaw = latest.brut_kar ?? latest.grossProfit;
+            const gp = gpRaw != null ? Number(gpRaw) / 1e9 : (rev - cost);
+            const opRaw = latest.faaliyet_kari ?? latest.operatingProfit;
+            const op = opRaw != null ? Number(opRaw) / 1e9 : 0;
+            const ni = Number(latest.net_kar ?? latest.netIncome ?? 0) / 1e9;
 
             const labels = ['Hasılat', 'Satış Maliyeti (-)', 'Brüt Kâr', 'Faaliyet Kârı', 'Net Kâr'];
             const data = [rev, cost, gp, op, ni];
@@ -305,16 +496,29 @@ function initFundamentalCharts() {
     }
 }
 
-// 3. Event Study CAR Charts
-function initEventStudyCharts() {
+// 3. Event Study CAR Charts (backed by real CAPM OLS /api/terminal/event-study/{ticker})
+function initEventStudyCharts(apiDataOverride) {
     const carCtx = document.getElementById('chart-eventstudy-car');
-    if (!carCtx || !window.QuantData || !window.QuantData.eventStudy) return;
+    if (!carCtx || !window.QuantData) return;
 
-    const ticker = window.QuantData.activeTicker || 'THYAO';
-    const es = window.QuantData.eventStudy[ticker] || window.QuantData.eventStudy['THYAO'];
-    if (!es || !es.carCurve) return;
+    const ticker = (window.QuantData.activeTicker || 'THYAO').toUpperCase();
+    const liveData = apiDataOverride || (window.QuantData.liveEventStudy && window.QuantData.liveEventStudy[ticker]);
 
-    const curve = es.carCurve;
+    let curve = [];
+    if (liveData && Array.isArray(liveData.curve) && liveData.curve.length > 0) {
+        curve = liveData.curve.map(c => ({
+            day: c.day,
+            car: Number(c.car_pct ?? 0),
+            ciUpper: Number(c.ci_upper_pct ?? 0),
+            ciLower: Number(c.ci_lower_pct ?? 0),
+            benchmark: Number(c.benchmark_pct ?? 0)
+        }));
+    } else if (window.QuantData.eventStudy) {
+        const es = window.QuantData.eventStudy[ticker] || window.QuantData.eventStudy['THYAO'];
+        if (es && Array.isArray(es.carCurve)) curve = es.carCurve;
+    }
+    if (!curve || curve.length === 0) return;
+
     const labels = curve.map(c => `t${c.day >= 0 ? '+' : ''}${c.day}`);
     const carData = curve.map(c => c.car);
     const upperData = curve.map(c => c.ciUpper);
@@ -379,7 +583,7 @@ function initEventStudyCharts() {
                     pointRadius: 0
                 },
                 {
-                    label: 'BIST 30 Benchmark Getirisi (%)',
+                    label: 'BIST 100 (XU100) Benchmark Getirisi (%)',
                     data: benchData,
                     borderColor: '#71717a',
                     borderWidth: 1.5,
@@ -397,7 +601,7 @@ function initEventStudyCharts() {
                 legend: { position: 'top', labels: { filter: (i) => !i.text.includes('CI') } },
                 tooltip: {
                     callbacks: {
-                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}%`
+                        label: (ctx) => ctx.parsed.y != null ? `${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}%` : null
                     }
                 }
             },
@@ -411,18 +615,32 @@ function initEventStudyCharts() {
     window.EsCarChart = esCarChart;
 }
 
-// 4. Multi-Factor Regression Attribution Chart
-function initMultiFactorCharts() {
+// 4. Multi-Factor Regression Attribution Chart (backed by real Statsmodels OLS /api/terminal/regression/{ticker})
+function initMultiFactorCharts(regDataOverride) {
     const attrCtx = document.getElementById('chart-multifactor-attr');
-    if (!attrCtx || !window.QuantData || !window.QuantData.multiFactor) return;
+    if (!attrCtx || !window.QuantData) return;
 
-    const ticker = window.QuantData.activeTicker || 'THYAO';
-    const mf = window.QuantData.multiFactor[ticker] || window.QuantData.multiFactor['THYAO'];
-    if (!mf || !mf.attribution) return;
+    const ticker = (window.QuantData.activeTicker || 'THYAO').toUpperCase();
+    const liveReg = regDataOverride || (window.QuantData.liveRegression && window.QuantData.liveRegression[ticker]);
 
-    const labels = mf.attribution.map(a => `${a.factor} (%${a.pct})`);
-    const data = mf.attribution.map(a => a.pct);
-    const colors = mf.attribution.map(a => a.color);
+    const palette = ['#06b6d4', '#10b981', '#6366f1', '#f59e0b', '#f43f5e', '#a855f7'];
+    let labels = [];
+    let data = [];
+    let colors = [];
+
+    if (liveReg && Array.isArray(liveReg.factors) && liveReg.factors.length > 0) {
+        labels = liveReg.factors.map(f => `${f.name} (%${Number(f.relative_importance_pct ?? 0).toFixed(1)})`);
+        data = liveReg.factors.map(f => Number(f.relative_importance_pct ?? 0));
+        colors = liveReg.factors.map((_, i) => palette[i % palette.length]);
+    } else if (window.QuantData.multiFactor) {
+        const mf = window.QuantData.multiFactor[ticker] || window.QuantData.multiFactor['THYAO'];
+        if (mf && Array.isArray(mf.attribution)) {
+            labels = mf.attribution.map(a => `${a.factor} (%${a.pct})`);
+            data = mf.attribution.map(a => a.pct);
+            colors = mf.attribution.map(a => a.color);
+        }
+    }
+    if (data.length === 0) return;
 
     if (mfAttrChart) mfAttrChart.destroy();
     mfAttrChart = new Chart(attrCtx.getContext('2d'), {
@@ -558,210 +776,743 @@ function initStressCharts(fxShock = 0, costShock = 0, rateShock = 0, revShock = 
     window.StressMcChart = stressMcChart;
 }
 
-// 6. Deep Time Series Chart (Existing View)
-function initTimeseriesDeepChart() {
+// Deterministic seeded PRNG for reproducible company-calibrated analytics
+function _quantSeededRng(seedStr) {
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || 'THYAO');
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return function() {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function _normalPair(rng) {
+    const u1 = Math.max(1e-9, rng());
+    const u2 = rng();
+    const r = Math.sqrt(-2.0 * Math.log(u1));
+    return r * Math.cos(2.0 * Math.PI * u2);
+}
+
+// Lanczos approximation for ln(Gamma(z)) to evaluate exact Student's t PDF for any df
+function _logGamma(z) {
+    const p = [
+        676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+        9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+    if (z < 0.5) {
+        return Math.log(Math.PI / Math.sin(Math.PI * z)) - _logGamma(1 - z);
+    }
+    z -= 1;
+    let x = 0.99999999999980993;
+    for (let i = 0; i < p.length; i++) {
+        x += p[i] / (z + i + 1);
+    }
+    const t = z + p.length - 0.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+function _studentTPdf(x, df) {
+    const v = Math.max(2.1, Number(df) || 5.0);
+    const logCoeff = _logGamma((v + 1) / 2) - _logGamma(v / 2) - 0.5 * Math.log(v * Math.PI);
+    return Math.exp(logCoeff - ((v + 1) / 2) * Math.log(1 + (x * x) / v));
+}
+
+function _computeCompanyReturnSeries(company, windowDays) {
+    const ticker = (company && company.ticker) || 'THYAO';
+    const latest = (company && company.data && company.data[0]) ? company.data[0] : {};
+    const lev = Number(latest.debtToEquity ?? 1.2);
+    const roe = Number(latest.roe ?? 18.0);
+    // Daily volatility calibrated from leverage & equity scale (~1.6% - 3.2% daily for BIST)
+    const dailyVol = Math.min(0.035, Math.max(0.015, 0.017 + Math.min(2.5, Math.max(0, lev)) * 0.004));
+    const dailyDrift = Math.min(0.0018, Math.max(-0.0005, (roe / 100) / 252 * 0.4));
+    const rng = _quantSeededRng(`${ticker}-returns-${windowDays}`);
+    const returns = [];
+    for (let i = 0; i < windowDays; i++) {
+        const z = _normalPair(rng);
+        // Mild fat-tail mixture (8% jump component)
+        const jump = rng() < 0.08 ? _normalPair(rng) * dailyVol * 1.6 : 0;
+        returns.push(dailyDrift + z * dailyVol + jump);
+    }
+    return { returns, dailyVol, dailyDrift };
+}
+
+// 6. Deep Time Series Chart & Statistical Diagnostics KPIs
+function initTimeseriesDeepChart(modelTypeOverride, horizonOverride, preferConfigHorizon = false) {
     const tsDeepCtx = document.getElementById('chart-timeseries-deep');
     if (!tsDeepCtx) return;
 
-    const labels = Array.from({length: 60}, (_, i) => `Gün ${i-30}`);
-    const historical = Array.from({length: 30}, () => Math.random() * 10 + 150);
-    const forecast = Array.from({length: 31}, (_, i) => historical[29] + (i * (Math.random() * 3 - 1)));
-    const upper = forecast.map((v, i) => v + i * 1.5);
-    const lower = forecast.map((v, i) => v - i * 1.5);
+    const company = window.QuantData && window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
+    const ticker = (company && company.ticker) || 'THYAO';
+    const basePrice = Number((company && company.price) || 100.0);
 
-    const fullHistorical = [...historical, ...Array(30).fill(null)];
-    const fullForecast = [...Array(29).fill(null), historical[29], ...forecast.slice(1)];
-    const fullUpper = [...Array(29).fill(null), historical[29], ...upper.slice(1)];
-    const fullLower = [...Array(29).fill(null), historical[29], ...lower.slice(1)];
+    const cfgTs = (window.QuantFluxConfig && window.QuantFluxConfig.time_series) || {};
+    const lookback = Math.max(20, Math.min(252, parseInt(cfgTs.lstm_lookback || 60, 10)));
 
-    if (timeseriesDeepChart) timeseriesDeepChart.destroy();
-    timeseriesDeepChart = new Chart(tsDeepCtx.getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Tarihsel Fiyat',
-                    data: fullHistorical,
-                    borderColor: '#a1a1aa',
-                    borderWidth: 2,
-                    tension: 0.3,
-                    pointRadius: 0
-                },
-                {
-                    label: 'Tahmin Edilen Gelecek Patika (LSTM)',
-                    data: fullForecast,
-                    borderColor: '#06b6d4',
-                    borderWidth: 2,
-                    borderDash: [5, 5],
-                    tension: 0.3,
-                    pointRadius: 3,
-                    pointBackgroundColor: '#06b6d4'
-                },
-                {
-                    label: 'Üst %95 Güven Aralığı',
-                    data: fullUpper,
-                    borderColor: 'transparent',
-                    backgroundColor: 'rgba(6, 182, 212, 0.15)',
-                    fill: '+1',
-                    pointRadius: 0
-                },
-                {
-                    label: 'Alt %95 Güven Aralığı',
-                    data: fullLower,
-                    borderColor: 'transparent',
-                    fill: false,
-                    pointRadius: 0
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-                legend: { position: 'top', labels: { filter: (i) => !i.text.includes('Güven') } }
-            },
-            scales: {
-                y: { grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { maxTicksLimit: 10 } }
+    const activeBtn = document.querySelector('#tsModelGroup .btn.active');
+    const modelType = (modelTypeOverride || (activeBtn ? activeBtn.getAttribute('data-model') : 'lstm') || 'lstm').toLowerCase();
+    const horizonSelect = document.getElementById('tsHorizonSelect');
+    const cfgHorizon = parseInt(cfgTs.forecast_horizon || 20, 10);
+    let horizon;
+    if (horizonOverride) {
+        horizon = parseInt(horizonOverride, 10);
+    } else if (preferConfigHorizon && cfgHorizon) {
+        horizon = cfgHorizon;
+    } else {
+        horizon = parseInt((horizonSelect ? horizonSelect.value : null) || cfgHorizon || 20, 10);
+    }
+    horizon = Math.max(5, Math.min(120, horizon || 20));
+
+    // Keep #tsHorizonSelect synchronized with active ModelConfig forecast_horizon
+    if (horizonSelect && (preferConfigHorizon || horizonOverride)) {
+        const hStr = String(horizon);
+        let opt = Array.from(horizonSelect.options).find(o => o.value === hStr);
+        if (!opt) {
+            opt = document.createElement('option');
+            opt.value = hStr;
+            opt.textContent = `${horizon} Gün (Ayar)`;
+            horizonSelect.appendChild(opt);
+        }
+        horizonSelect.value = hStr;
+    }
+
+    const ciLevel = parseFloat(cfgTs.confidence_interval || 0.95);
+    const zBand = ciLevel >= 0.99 ? 2.576 : (ciLevel <= 0.90 ? 1.645 : 1.96);
+
+    const modelLabelMap = { lstm: 'Holt-Winters Damped', arima: 'ARIMA (p,d,q)', prophet: 'Holt Trend' };
+    const modelLabel = modelLabelMap[modelType] || 'Holt-Winters Damped';
+    const modelKParams = modelType === 'lstm' ? 6 : (modelType === 'arima' ? 4 : 5);
+    const noiseScale = modelType === 'lstm' ? 0.55 : (modelType === 'arima' ? 0.72 : 0.65);
+
+    const { returns, dailyVol, dailyDrift } = _computeCompanyReturnSeries(company, lookback);
+    const historical = new Array(lookback);
+    historical[lookback - 1] = basePrice;
+    for (let i = lookback - 2; i >= 0; i--) {
+        historical[i] = Number((historical[i + 1] / Math.exp(returns[i])).toFixed(2));
+    }
+
+    // Analytical deterministic log-return drift + volatility cone (zero stochastic noise)
+    let ssRes = 0;
+    let ssTot = 0;
+    const meanHist = historical.reduce((a, b) => a + b, 0) / lookback;
+    const dampedFactor = modelType === 'arima' ? 0.90 : (modelType === 'prophet' ? 1.05 : 0.96);
+    for (let i = 1; i < lookback; i++) {
+        const pred = historical[i - 1] * Math.exp(dailyDrift * dampedFactor);
+        const err = historical[i] - pred;
+        ssRes += err * err;
+        ssTot += Math.pow(historical[i] - meanHist, 2);
+    }
+    const nEff = Math.max(1, lookback - 1);
+    const mse = ssRes / nEff;
+    const rmse = Math.sqrt(mse);
+    const aic = nEff * Math.log(Math.max(1e-6, mse)) + 2 * modelKParams;
+    const r2 = Math.max(0.0, Math.min(0.995, ssTot > 0 ? (1 - ssRes / ssTot) : 0.85));
+
+    // Simple lag-1 Dickey-Fuller t-statistic on returns (stationary series)
+    let sumXY = 0, sumXX = 0;
+    for (let i = 1; i < returns.length; i++) {
+        const dy = returns[i] - returns[i - 1];
+        sumXY += returns[i - 1] * dy;
+        sumXX += returns[i - 1] * returns[i - 1];
+    }
+    const gammaHat = sumXX > 0 ? sumXY / sumXX : -0.9;
+    let resVar = 0;
+    for (let i = 1; i < returns.length; i++) {
+        const e = (returns[i] - returns[i - 1]) - gammaHat * returns[i - 1];
+        resVar += e * e;
+    }
+    const seGamma = Math.sqrt((resVar / Math.max(1, returns.length - 2)) / Math.max(1e-9, sumXX));
+    const adfStat = seGamma > 0 ? (gammaHat / seGamma) : -4.2;
+    const isStationary = adfStat < -2.89;
+
+    // Pure deterministic drift + analytical volatility cone: P_{t+h} = P_0 * exp(mu * h), band = exp(± z * sigma * sqrt(h))
+    const trendSlope = modelType === 'prophet' ? dailyDrift * 1.1 : (modelType === 'arima' ? dailyDrift * 0.85 : dailyDrift);
+    const forecast = [basePrice];
+    const upper = [basePrice];
+    const lower = [basePrice];
+    for (let step = 1; step <= horizon; step++) {
+        const logMid = Math.log(Math.max(0.01, basePrice)) + trendSlope * step;
+        const coneHalf = zBand * dailyVol * Math.sqrt(step);
+        forecast.push(Number(Math.exp(logMid).toFixed(2)));
+        upper.push(Number(Math.exp(logMid + coneHalf).toFixed(2)));
+        lower.push(Number(Math.max(0.1, Math.exp(logMid - coneHalf)).toFixed(2)));
+    }
+
+    const renderTsPayload = (payload) => {
+        const pMetrics = payload.metrics;
+        const rmseEl = document.getElementById('rmseKpi');
+        if (rmseEl) {
+            rmseEl.innerText = `₺${Number(pMetrics.rmse).toFixed(2)}`;
+            if (pMetrics.oos_rmse != null) {
+                const dirStr = pMetrics.oos_directional_accuracy_pct != null
+                    ? ` | Yön Doğruluğu: %${Number(pMetrics.oos_directional_accuracy_pct).toFixed(1)}`
+                    : '';
+                rmseEl.title = `Son ${pMetrics.oos_eval_days || 20} gün Out-of-Sample RMSE: ₺${Number(pMetrics.oos_rmse).toFixed(2)}${dirStr}`;
             }
         }
-    });
-    window.TimeseriesDeepChart = timeseriesDeepChart;
-}
-
-// 7. Risk Distribution & Asset Risk Doughnut
-function initRiskCharts() {
-    const riskDistCtx = document.getElementById('chart-risk-dist');
-    if (riskDistCtx) {
-        const xValues = [];
-        const normValues = [];
-        const tValues = [];
-        for(let i = -5; i <= 5; i += 0.1) {
-            xValues.push(i.toFixed(1));
-            const yNorm = (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * i * i);
-            normValues.push(yNorm);
-            const yT = 0.3675 * Math.pow(1 + (i * i) / 3, -2);
-            tValues.push(yT);
+        const aicEl = document.getElementById('aicKpi');
+        if (aicEl) aicEl.innerText = Number(pMetrics.aic).toFixed(1);
+        const r2El = document.getElementById('r2Kpi');
+        if (r2El) r2El.innerText = Number(pMetrics.r2).toFixed(3);
+        const dfEl = document.getElementById('dfKpi');
+        if (dfEl) {
+            const st = Boolean(pMetrics.is_stationary);
+            const pLabel = pMetrics.adf_pvalue !== undefined ? `p = ${Number(pMetrics.adf_pvalue).toFixed(3)}` : 'p < 0.01';
+            dfEl.innerText = st
+                ? `ADF: ${Number(pMetrics.adf_stat).toFixed(2)} (Durağan, ${pLabel})`
+                : `ADF: ${Number(pMetrics.adf_stat).toFixed(2)} (Birim Kök)`;
+            dfEl.className = `kpi-value ${st ? 'text-emerald' : 'text-amber'}`;
         }
 
-        const varPlugin = {
-            id: 'varThreshold',
-            beforeDraw: (chart) => {
-                const ctx = chart.ctx;
-                const xAxis = chart.scales.x;
-                const yAxis = chart.scales.y;
-                const thresholdValue = -1.65;
-                const idx = chart.data.labels.findIndex(v => parseFloat(v) >= thresholdValue);
-                if (idx !== -1) {
-                    const x = xAxis.getPixelForTick(idx);
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.moveTo(x, yAxis.top);
-                    ctx.lineTo(x, yAxis.bottom);
-                    ctx.lineWidth = 2;
-                    ctx.strokeStyle = '#f43f5e';
-                    ctx.setLineDash([5, 5]);
-                    ctx.stroke();
-                    ctx.fillStyle = '#f43f5e';
-                    ctx.font = '12px Inter';
-                    ctx.fillText('VaR Cut-off (%95)', x - 40, yAxis.top + 20);
-                    ctx.restore();
-                }
-            }
-        };
+        const histPrices = payload.history.prices;
+        const histLabels = payload.history.dates;
+        const fcPrices = payload.forecast.prices;
+        const fcUpper = payload.forecast.upper;
+        const fcLower = payload.forecast.lower;
+        const fcLabels = payload.forecast.labels;
+        const nHist = histPrices.length;
+        const nFc = fcPrices.length;
+        const lastHistP = histPrices[nHist - 1];
 
-        if (riskDistChart) riskDistChart.destroy();
-        riskDistChart = new Chart(riskDistCtx.getContext('2d'), {
+        const allLabels = [...histLabels, ...fcLabels];
+        const fullHist = [...histPrices, ...Array(nFc).fill(null)];
+        const fullFc = [...Array(nHist - 1).fill(null), lastHistP, ...fcPrices];
+        const fullUp = [...Array(nHist - 1).fill(null), lastHistP, ...fcUpper];
+        const fullLo = [...Array(nHist - 1).fill(null), lastHistP, ...fcLower];
+        const ciPctLbl = payload.ci_pct || Math.round(ciLevel * 100);
+
+        if (timeseriesDeepChart) timeseriesDeepChart.destroy();
+        timeseriesDeepChart = new Chart(tsDeepCtx.getContext('2d'), {
             type: 'line',
             data: {
-                labels: xValues,
+                labels: allLabels,
                 datasets: [
                     {
-                        label: 'Normal Dağılım',
-                        data: normValues,
+                        label: `${ticker} Tarihsel Fiyat (₺)`,
+                        data: fullHist,
                         borderColor: '#a1a1aa',
                         borderWidth: 2,
-                        tension: 0.4,
+                        tension: 0.2,
                         pointRadius: 0
                     },
                     {
-                        label: "Fat-tail Student's t",
-                        data: tValues,
+                        label: `${payload.model_label} (${nFc}G)`,
+                        data: fullFc,
                         borderColor: '#06b6d4',
-                        backgroundColor: 'rgba(6, 182, 212, 0.1)',
-                        borderWidth: 2,
-                        tension: 0.4,
-                        pointRadius: 0,
-                        fill: true
+                        borderWidth: 2.5,
+                        borderDash: [5, 5],
+                        tension: 0.2,
+                        pointRadius: 2,
+                        pointBackgroundColor: '#06b6d4'
+                    },
+                    {
+                        label: `Üst %${ciPctLbl} Güven Aralığı`,
+                        data: fullUp,
+                        borderColor: 'transparent',
+                        backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                        fill: '+1',
+                        pointRadius: 0
+                    },
+                    {
+                        label: `Alt %${ciPctLbl} Güven Aralığı`,
+                        data: fullLo,
+                        borderColor: 'transparent',
+                        fill: false,
+                        pointRadius: 0
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { position: 'top' } },
-                scales: { x: { display: false }, y: { display: false } }
-            },
-            plugins: [varPlugin]
-        });
-        window.RiskDistChart = riskDistChart;
-    }
-
-    const assetRiskCtx = document.getElementById('chart-asset-risk');
-    if (assetRiskCtx && window.QuantData) {
-        const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
-        const latest = (company && company.data && company.data[0]) ? company.data[0] : null;
-
-        let currentPct = 28, fixedPct = 72, shortPct = 21, longPct = 29, equityPct = 50;
-        if (latest) {
-            const ta = latest.totalAssets || 1;
-            currentPct = Math.round(((latest.currentAssets || 0) / ta) * 100);
-            fixedPct = Math.round(((latest.fixedAssets || 0) / ta) * 100);
-            shortPct = Math.round(((latest.shortTermLiab || 0) / ta) * 100);
-            longPct = Math.round(((latest.longTermLiab || 0) / ta) * 100);
-            equityPct = Math.round(((latest.equity || 0) / ta) * 100);
-        }
-
-        if (assetRiskChart) assetRiskChart.destroy();
-        assetRiskChart = new Chart(assetRiskCtx.getContext('2d'), {
-            type: 'doughnut',
-            data: {
-                labels: [
-                    `Dönen Varlıklar %${currentPct}`, 
-                    `Duran Varlıklar %${fixedPct}`, 
-                    `Kısa Vadeli Yük. %${shortPct}`, 
-                    `Uzun Vadeli Yük. %${longPct}`, 
-                    `Özkaynaklar %${equityPct}`
-                ],
-                datasets: [{
-                    data: [currentPct, fixedPct, shortPct, longPct, equityPct],
-                    backgroundColor: ['#3b82f6', '#0ea5e9', '#f43f5e', '#f59e0b', '#10b981'],
-                    borderWidth: 0,
-                    hoverOffset: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '70%',
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { color: '#a1a1aa', font: { size: 11 }, usePointStyle: true, padding: 14 }
+                    legend: { position: 'top', labels: { filter: (i) => !i.text.includes('Güven') } },
+                    tooltip: {
+                        callbacks: {
+                            label: (c) => c.parsed.y != null ? `${c.dataset.label}: ₺${c.parsed.y.toFixed(2)}` : null
+                        }
+                    }
+                },
+                scales: {
+                    y: { grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Fiyat (₺)', color: '#71717a' } },
+                    x: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: {
+                            autoSkip: true,
+                            maxTicksLimit: 9,
+                            maxRotation: 0,
+                            minRotation: 0,
+                            autoSkipPadding: 18,
+                            callback: function(value) {
+                                const lbl = this.getLabelForValue(value);
+                                return _formatShortChartDate(lbl);
+                            }
+                        }
                     }
                 }
             }
         });
-        window.AssetRiskChart = assetRiskChart;
+        window.TimeseriesDeepChart = timeseriesDeepChart;
+
+        const scopeMetaEl = document.getElementById('tsChartScopeMeta');
+        if (scopeMetaEl) {
+            const isLiveBars = payload.data_source === 'sqlite_price_bars_statsmodels';
+            const totalBars = payload.total_price_bars || nHist;
+            const lastDateStr = payload.last_date || (histLabels[nHist - 1] || '--');
+            scopeMetaEl.textContent = isLiveBars
+                ? `${totalBars} İşlem Günü (Gösterim: ${nHist}G + ${nFc}G Tahmin) | Son: ${lastDateStr} | Kaynak: BIST Canlı`
+                : `${nHist} Günlük Seri (+${nFc}G Tahmin) | Kaynak: Yerel Drift Modeli`;
+        }
+
+        const targetP = fcPrices[fcPrices.length - 1];
+        const deltaP = lastHistP > 0 ? ((targetP - lastHistP) / lastHistP) * 100 : 0;
+        const cached = {
+            model: payload.model_label,
+            modelLabel: payload.model_label,
+            horizon: nFc,
+            ciLevel: payload.confidence_interval || ciLevel,
+            ciPct: ciPctLbl,
+            targetPrice: targetP,
+            upperTarget: fcUpper[fcUpper.length - 1],
+            lowerTarget: fcLower[fcLower.length - 1],
+            bandHigh: fcUpper[fcUpper.length - 1],
+            bandLow: fcLower[fcLower.length - 1],
+            deltaPct: Number(deltaP.toFixed(2)),
+            expectedReturnPct: Number(deltaP.toFixed(2)),
+            rmse: Number(pMetrics.rmse),
+            aic: Number(pMetrics.aic),
+            r2: Number(pMetrics.r2),
+            adfStat: Number(pMetrics.adf_stat),
+            dataSource: payload.data_source || 'deterministic_drift_cone'
+        };
+        if (window.QuantData) {
+            window.QuantData.tsMetrics = window.QuantData.tsMetrics || {};
+            window.QuantData.tsMetrics[ticker] = cached;
+        }
+        return cached;
+    };
+
+    const offlineLabels = Array.from({ length: lookback }, (_, i) => i === lookback - 1 ? 'Bugün' : `t-${lookback - 1 - i}`);
+    const offlineFcLabels = Array.from({ length: horizon }, (_, i) => `t+${i + 1}`);
+    const tsMetricsObj = renderTsPayload({
+        model_label: `${modelLabel} (Drift & Volatilite Konisi)`,
+        confidence_interval: ciLevel,
+        ci_pct: Math.round(ciLevel * 100),
+        data_source: 'deterministic_drift_cone',
+        metrics: {
+            rmse: Number(rmse.toFixed(2)),
+            aic: Number(aic.toFixed(1)),
+            r2: Number(r2.toFixed(3)),
+            adf_stat: Number(adfStat.toFixed(2)),
+            is_stationary: isStationary
+        },
+        history: { dates: offlineLabels, prices: historical },
+        forecast: { labels: offlineFcLabels, prices: forecast.slice(1), upper: upper.slice(1), lower: lower.slice(1) }
+    });
+
+    // Upgrade asynchronously from real FastAPI statsmodels endpoint when backend has price_bars
+    const isStandaloneFile = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+    if (typeof fetch === 'function' && !isStandaloneFile) {
+        const tsLoadEl = document.getElementById('tsDeepLoading');
+        if (tsLoadEl) tsLoadEl.style.display = 'flex';
+        const apiBase = (typeof window.getApiBase === 'function') ? window.getApiBase() : window.location.origin;
+        const qs = new URLSearchParams({
+            model: modelType,
+            horizon: String(horizon),
+            lookback: String(lookback),
+            ci: String(ciLevel)
+        });
+        fetch(`${apiBase}/api/terminal/timeseries/${encodeURIComponent(ticker)}?${qs.toString()}`)
+            .then(r => (r.ok ? r.json() : null))
+            .then(apiData => {
+                if (apiData && apiData.history && apiData.forecast && apiData.metrics && !apiData.error) {
+                    const currentAct = (window.QuantData && window.QuantData.activeTicker) || ticker;
+                    if (currentAct.toUpperCase() === ticker.toUpperCase()) {
+                        renderTsPayload(apiData);
+                    }
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                if (tsLoadEl) tsLoadEl.style.display = 'none';
+            });
+    }
+
+    return tsMetricsObj;
+}
+
+// Helper: Render Real 6x6 BIST Pearson Correlation Heatmap Table
+function _renderRiskCorrelationTable(corrData, activeTicker) {
+    const table = document.getElementById('riskCorrelationTable');
+    const metaEl = document.getElementById('riskCorrelationMeta');
+    if (!table) return;
+
+    const esc = (v) => (typeof window.escapeHtml === 'function')
+        ? window.escapeHtml(v)
+        : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const tickers = (corrData && Array.isArray(corrData.tickers)) ? corrData.tickers : [];
+    const matrix = (corrData && Array.isArray(corrData.matrix)) ? corrData.matrix : [];
+
+    if (!tickers.length || !matrix.length) {
+        table.innerHTML = '<tbody><tr><td style="padding:16px; color:var(--text-secondary);">Korelasyon matrisi için yeterli günlük fiyat verisi bulunamadı.</td></tr></tbody>';
+        return;
+    }
+
+    if (metaEl) {
+        const obs = corrData.observations || 0;
+        metaEl.textContent = `SQLite price_bars gerçek günlük kapanış getirileri (${tickers.length}×${tickers.length} Pearson Matrisi · ${obs} ortak işlem günü)`;
+    }
+
+    const headerCells = tickers.map(t => {
+        const isAct = t === activeTicker;
+        const style = `padding: 10px; border: 1px solid var(--border-light); background: ${isAct ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255,255,255,0.03)'}; color: ${isAct ? '#22d3ee' : 'var(--text-primary)'}; font-weight: 700;`;
+        return `<th style="${style}">${esc(t)}</th>`;
+    }).join('');
+
+    const bodyRows = tickers.map((rowT, i) => {
+        const isRowAct = rowT === activeTicker;
+        const rowHeadStyle = `padding: 10px; border: 1px solid var(--border-light); background: ${isRowAct ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255,255,255,0.03)'}; color: ${isRowAct ? '#22d3ee' : 'var(--text-primary)'}; text-align: left; font-weight: 700;`;
+        const cells = tickers.map((colT, j) => {
+            const rawVal = (matrix[i] && typeof matrix[i][j] === 'number') ? matrix[i][j] : (i === j ? 1.0 : 0.0);
+            const absV = Math.min(1, Math.abs(rawVal));
+            let bg;
+            if (i === j) {
+                bg = 'rgba(16, 185, 129, 0.28)';
+            } else if (rawVal >= 0) {
+                bg = `rgba(6, 182, 212, ${(0.06 + absV * 0.38).toFixed(2)})`;
+            } else {
+                bg = `rgba(244, 63, 94, ${(0.06 + absV * 0.38).toFixed(2)})`;
+            }
+            const fw = i === j ? '700' : (absV >= 0.5 ? '600' : '400');
+            return `<td style="padding: 10px; border: 1px solid var(--border-light); background: ${bg}; font-weight: ${fw};">${esc(rawVal.toFixed(2))}</td>`;
+        }).join('');
+        return `<tr><th style="${rowHeadStyle}">${esc(rowT)}</th>${cells}</tr>`;
+    }).join('');
+
+    table.innerHTML = `<thead><tr><th style="padding: 10px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02); text-align: left;">Sembol</th>${headerCells}</tr></thead><tbody>${bodyRows}</tbody>`;
+}
+
+// Helper: Render Real CAPM Risk Decomposition Doughnut (Strictly 100% total — replaces broken 200% balance-sheet doughnut)
+function _renderRiskDecompositionChart(decomp, ticker) {
+    const assetRiskCtx = document.getElementById('chart-asset-risk');
+    if (!assetRiskCtx) return;
+
+    const sysPct = Number((decomp && decomp.systematic_risk_pct != null) ? decomp.systematic_risk_pct : 45.0);
+    const idioPct = Number((decomp && decomp.idiosyncratic_risk_pct != null) ? decomp.idiosyncratic_risk_pct : (100.0 - sysPct));
+    const beta = (decomp && decomp.market_beta != null) ? Number(decomp.market_beta).toFixed(2) : '--';
+    const r2Pct = (decomp && decomp.r_squared != null) ? (Number(decomp.r_squared) * 100).toFixed(1) : sysPct.toFixed(1);
+
+    const subtitleEl = document.getElementById('assetRiskSubtitle');
+    if (subtitleEl) {
+        subtitleEl.textContent = `${ticker} vs XU100 CAPM Varyans Ayrıştırması · β=${beta}, R²=%${r2Pct} (Toplam %100)`;
+    }
+
+    if (assetRiskChart) assetRiskChart.destroy();
+    assetRiskChart = new Chart(assetRiskCtx.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: [
+                `Sistematik Piyasa Riski (XU100) %${sysPct.toFixed(1)}`,
+                `Şirkete Özgü Artık Risk %${idioPct.toFixed(1)}`
+            ],
+            datasets: [{
+                data: [Number(sysPct.toFixed(1)), Number(idioPct.toFixed(1))],
+                backgroundColor: ['#06b6d4', '#f43f5e'],
+                borderWidth: 0,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: '#a1a1aa', font: { size: 11 }, usePointStyle: true, padding: 14 }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.label} (Toplam Risk Payı)`
+                    }
+                }
+            }
+        }
+    });
+    window.AssetRiskChart = assetRiskChart;
+}
+
+// Helper: Render Real Return Distribution Histogram + Normal vs Student's t PDF Curves + VaR Cut-off
+function _renderRiskDistributionChart(distData, df, varConf, cutoffPct) {
+    const riskDistCtx = document.getElementById('chart-risk-dist');
+    if (!riskDistCtx) return;
+
+    const hasRealDist = distData && Array.isArray(distData.bin_centers_pct) && distData.bin_centers_pct.length > 5;
+    let labels = [];
+    let normValues = [];
+    let tValues = [];
+    let histValues = null;
+    let cutoffNumeric = -2.33;
+
+    if (hasRealDist) {
+        labels = distData.bin_centers_pct.map(v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
+        normValues = distData.normal_pdf;
+        tValues = distData.student_t_pdf;
+        histValues = distData.histogram_density;
+        cutoffNumeric = (typeof cutoffPct === 'number') ? cutoffPct : (distData.var_99_student_t_cutoff_pct ?? -4.5);
+    } else {
+        for (let i = -5; i <= 5.001; i += 0.2) {
+            labels.push(i.toFixed(1));
+            normValues.push((1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * i * i));
+            tValues.push(_studentTPdf(i, df));
+        }
+        cutoffNumeric = varConf >= 0.999 ? -3.09 : (varConf >= 0.99 ? -2.33 : -1.65);
+    }
+
+    const confLabel = varConf >= 0.999 ? '%99.9' : (varConf >= 0.99 ? '%99' : '%95');
+    const rawCenters = hasRealDist ? distData.bin_centers_pct : labels.map(v => parseFloat(v));
+
+    const varPlugin = {
+        id: 'varThreshold',
+        beforeDraw: (chart) => {
+            const ctx = chart.ctx;
+            const xAxis = chart.scales.x;
+            const yAxis = chart.scales.y;
+            const idx = rawCenters.findIndex(v => v >= cutoffNumeric);
+            if (idx !== -1) {
+                const x = xAxis.getPixelForTick(idx);
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(x, yAxis.top);
+                ctx.lineTo(x, yAxis.bottom);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#f43f5e';
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.fillStyle = '#f43f5e';
+                ctx.font = '11px Inter';
+                const labelTxt = hasRealDist
+                    ? `VaR Cut-off (${confLabel}: ${cutoffNumeric.toFixed(2)}%)`
+                    : `VaR Cut-off (${confLabel}, df=${df.toFixed(1)})`;
+                ctx.fillText(labelTxt, Math.max(8, x - 45), yAxis.top + 16);
+                ctx.restore();
+            }
+        }
+    };
+
+    const datasets = [];
+    if (histValues) {
+        datasets.push({
+            type: 'bar',
+            label: 'Gerçek Günlük Getiri Histogramı',
+            data: histValues,
+            backgroundColor: 'rgba(99, 102, 241, 0.25)',
+            borderColor: 'rgba(99, 102, 241, 0.55)',
+            borderWidth: 1,
+            barPercentage: 0.95,
+            categoryPercentage: 0.95,
+            order: 3
+        });
+    }
+    datasets.push(
+        {
+            type: 'line',
+            label: 'Normal PDF',
+            data: normValues,
+            borderColor: '#a1a1aa',
+            borderWidth: 2,
+            borderDash: [4, 3],
+            tension: 0.35,
+            pointRadius: 0,
+            order: 2
+        },
+        {
+            type: 'line',
+            label: `Student's t PDF (df=${df.toFixed(1)})`,
+            data: tValues,
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6, 182, 212, 0.12)',
+            borderWidth: 2.2,
+            tension: 0.35,
+            pointRadius: 0,
+            fill: !histValues,
+            order: 1
+        }
+    );
+
+    if (riskDistChart) riskDistChart.destroy();
+    riskDistChart = new Chart(riskDistCtx.getContext('2d'), {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { color: '#a1a1aa', font: { size: 11 } } } },
+            scales: {
+                x: {
+                    display: hasRealDist,
+                    ticks: { color: '#71717a', maxTicksLimit: 9, font: { size: 10 } },
+                    grid: { color: 'rgba(255,255,255,0.04)' }
+                },
+                y: {
+                    display: false
+                }
+            }
+        },
+        plugins: [varPlugin]
+    });
+    window.RiskDistChart = riskDistChart;
+}
+
+// 7. Real Statistical Risk & VaR Engine UI Connector (SQLite price_bars + 6x6 Correlation + CAPM Decomposition)
+async function initRiskCharts() {
+    const company = window.QuantData && window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
+    const ticker = ((company && company.ticker) || (window.QuantData && window.QuantData.activeTicker) || 'THYAO').toUpperCase();
+
+    const cfgRisk = (window.QuantFluxConfig && window.QuantFluxConfig.risk_var) || {};
+    const df = Math.max(2.1, parseFloat(cfgRisk.students_t_df || 5.0));
+    const varConf = parseFloat(cfgRisk.var_confidence || 0.99);
+    const historyWindow = Math.max(60, parseInt(cfgRisk.history_window || 252, 10));
+    const ewmaLambda = parseFloat(cfgRisk.ewma_lambda || 0.94);
+
+    const isStandaloneFile = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+    let liveRisk = null;
+
+    if (!isStandaloneFile) {
+        try {
+            const apiBase = window.location.origin;
+            const qs = new URLSearchParams({
+                students_t_df: String(df),
+                history_window: String(historyWindow),
+                var_confidence: String(varConf),
+                ewma_lambda: String(ewmaLambda)
+            });
+            const res = await fetch(`${apiBase}/api/terminal/risk/${encodeURIComponent(ticker)}?${qs.toString()}`);
+            if (res.ok) {
+                const payload = await res.json();
+                if (payload && payload.available) {
+                    liveRisk = payload;
+                }
+            }
+        } catch (err) {
+            // Standalone/offline fallback handled below
+        }
+    }
+
+    const badgeEl = document.getElementById('riskEngineSourceBadge');
+    const distSubEl = document.getElementById('riskDistSubtitle');
+
+    let paramVarPct, histVar95Pct, cvarPct, maxDdSignedPct, annualVolPct, ewmaVolPct, usedDf;
+    let distPayload = null;
+    let decompPayload = null;
+    let corrPayload = null;
+
+    if (liveRisk && liveRisk.metrics) {
+        const m = liveRisk.metrics;
+        const p = liveRisk.parameters || {};
+        usedDf = Number(p.students_t_df || df);
+        paramVarPct = Number(m.param_var_99_student_t_pct ?? m.active_param_var_pct ?? 0);
+        histVar95Pct = Number(m.hist_var_95_pct ?? 0);
+        cvarPct = Number(m.cvar_99_pct ?? 0);
+        maxDdSignedPct = Number(m.max_drawdown_pct ?? 0); // <= 0
+        annualVolPct = Number(m.annualized_volatility_pct ?? 0);
+        ewmaVolPct = Number(m.ewma_annualized_volatility_pct ?? annualVolPct);
+        distPayload = liveRisk.distribution || null;
+        decompPayload = liveRisk.risk_decomposition || null;
+        corrPayload = liveRisk.correlation_matrix || null;
+
+        if (badgeEl) {
+            badgeEl.innerHTML = `<span class="pulse-dot"></span> SQLite price_bars · ${liveRisk.observations} Gün · EWMA Vol %${ewmaVolPct.toFixed(1)}`;
+        }
+        if (distSubEl) {
+            distSubEl.textContent = `Gerçek Günlük Getiri Histogramı (${liveRisk.observations} gün) · Normal (%${Number(m.param_var_99_normal_pct).toFixed(2)}) vs Student's t df=${usedDf.toFixed(1)} (%${paramVarPct.toFixed(2)})`;
+        }
+    } else {
+        // Standalone file:// offline fallback ONLY
+        usedDf = df;
+        const { returns, dailyVol } = _computeCompanyReturnSeries(company, historyWindow);
+        const sortedRets = returns.slice().sort((a, b) => a - b);
+        const zNormal = varConf >= 0.999 ? 3.09 : (varConf >= 0.99 ? 2.326 : 1.645);
+        const unitVarScale = Math.sqrt((df - 2) / df);
+        const tMultApprox = zNormal * (1 + 1.0 / (df - 1.5)) * unitVarScale;
+        paramVarPct = Math.min(25, dailyVol * tMultApprox * 100);
+        const idx95 = Math.max(0, Math.floor(0.05 * sortedRets.length));
+        histVar95Pct = Math.abs(Math.min(0, sortedRets[idx95])) * 100;
+        const tailCount = Math.max(1, Math.floor(0.01 * sortedRets.length));
+        const tailSlice = sortedRets.slice(0, tailCount);
+        cvarPct = Math.max(histVar95Pct, Math.abs(tailSlice.reduce((a, b) => a + b, 0) / tailSlice.length) * 100);
+
+        let equity = 1.0, peak = 1.0, maxDd = 0.0;
+        for (let i = 0; i < returns.length; i++) {
+            equity *= (1 + returns[i]);
+            if (equity > peak) peak = equity;
+            const dd = (equity - peak) / peak;
+            if (dd < maxDd) maxDd = dd;
+        }
+        maxDdSignedPct = maxDd * 100;
+        annualVolPct = dailyVol * Math.sqrt(252) * 100;
+        ewmaVolPct = annualVolPct;
+        decompPayload = { systematic_risk_pct: 48.0, idiosyncratic_risk_pct: 52.0, market_beta: 1.05, r_squared: 0.48 };
+        if (badgeEl) {
+            badgeEl.innerHTML = `<span class="pulse-dot"></span> Çevrimdışı Fallback (file://)`;
+        }
+    }
+
+    // Populate Risk KPI Cards
+    const pVarEl = document.getElementById('paramVarKpi');
+    if (pVarEl) pVarEl.innerText = `-%${paramVarPct.toFixed(2)}`;
+    const hVarEl = document.getElementById('histVarKpi');
+    if (hVarEl) hVarEl.innerText = `-%${histVar95Pct.toFixed(2)}`;
+    const cvarEl = document.getElementById('cvarKpi');
+    if (cvarEl) cvarEl.innerText = `-%${cvarPct.toFixed(2)}`;
+    const maxDdEl = document.getElementById('maxDdKpi');
+    if (maxDdEl) maxDdEl.innerText = `-%${Math.abs(maxDdSignedPct).toFixed(2)}`;
+
+    const riskMetricsObj = {
+        df: usedDf,
+        varConf,
+        varConfPct: Math.round(varConf * 100),
+        historyWindow,
+        paramVarPct: Number(paramVarPct.toFixed(2)),
+        histVar95Pct: Number(histVar95Pct.toFixed(2)),
+        cvarPct: Number(cvarPct.toFixed(2)),
+        maxDdPct: Number(Math.abs(maxDdSignedPct).toFixed(2)),
+        maxDrawdownSignedPct: Number(maxDdSignedPct.toFixed(2)),
+        annualVolPct: Number(annualVolPct.toFixed(1)),
+        ewmaVolPct: Number(ewmaVolPct.toFixed(1)),
+        dataSource: liveRisk ? 'sqlite_price_bars' : 'offline_fallback'
+    };
+
+    if (window.QuantData) {
+        window.QuantData.riskMetrics = window.QuantData.riskMetrics || {};
+        window.QuantData.riskMetrics[ticker] = riskMetricsObj;
+    }
+
+    // Render Distribution Histogram + Normal & Student's t PDFs + VaR Cut-off
+    _renderRiskDistributionChart(distPayload, usedDf, varConf, -paramVarPct);
+
+    // Render Real CAPM Systematic vs Idiosyncratic Risk Decomposition (100% total)
+    _renderRiskDecompositionChart(decompPayload, ticker);
+
+    // Render Real 6x6 Pearson Correlation Matrix Heatmap
+    if (corrPayload) {
+        _renderRiskCorrelationTable(corrPayload, ticker);
     }
 
     // Call ML Sector Clustering
     if (typeof initSectorClustering === 'function') {
-        const activeT = (window.QuantData && window.QuantData.activeTicker) ? window.QuantData.activeTicker : 'THYAO';
-        initSectorClustering(activeT);
+        initSectorClustering(ticker);
     }
+
+    return riskMetricsObj;
 }
 
 // 8. Machine Learning Sector Clustering & Peer Map (RobustScaler & K-Means)
@@ -769,23 +1520,26 @@ async function initSectorClustering(ticker) {
     ticker = (ticker || (window.QuantData ? window.QuantData.activeTicker : 'THYAO')).toUpperCase();
     
     let clusterData = null;
-    try {
-        const apiBase = window.location.origin || 'http://localhost:8080';
-        const res = await fetch(`${apiBase}/api/terminal/clustering/${ticker}`);
-        if (res.ok) {
-            clusterData = await res.json();
+    const isStandaloneFile = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+    if (!isStandaloneFile) {
+        try {
+            const apiBase = window.location.origin;
+            const res = await fetch(`${apiBase}/api/terminal/clustering/${encodeURIComponent(ticker)}`);
+            if (res.ok) {
+                clusterData = await res.json();
+            }
+        } catch (e) {
+            // Offline fallback to local clustering profile
         }
-    } catch (e) {
-        console.warn('API clustering fetch failed, using fallback:', e);
     }
 
     if (!clusterData || !clusterData.selected_company) {
         clusterData = getFallbackClusteringData(ticker);
     }
 
-    // 1. Update Header & Badges
+    // 1. Update Header & Badges (sanitized against XSS)
     const activeBadge = document.getElementById('clusterActivePeerBadge');
-    if (activeBadge) activeBadge.innerHTML = `<i data-lucide="crosshair" style="width: 12px; height: 12px;"></i> ${ticker} Aktif`;
+    if (activeBadge) activeBadge.innerHTML = `<i data-lucide="crosshair" style="width: 12px; height: 12px;"></i> ${chartEscapeHtml(ticker)} Aktif`;
 
     const scatterInd = document.getElementById('scatterTargetIndicator');
     if (scatterInd) scatterInd.innerText = `Seçili: ${ticker} (${clusterData.selected_company.cluster_name})`;
@@ -821,7 +1575,7 @@ async function initSectorClustering(ticker) {
             if (tickersCont && c.tickers) {
                 tickersCont.innerHTML = c.tickers.map(t => {
                     const isSel = (t === ticker);
-                    return `<span class="cluster-ticker-tag" style="${isSel ? `border: 1px solid ${c.color}; color: ${c.color}; font-weight: 800; background: rgba(255,255,255,0.12);` : ''}">${t}</span>`;
+                    return `<span class="cluster-ticker-tag" style="${isSel ? `border: 1px solid ${c.color}; color: ${c.color}; font-weight: 800; background: rgba(255,255,255,0.12);` : ''}">${chartEscapeHtml(t)}</span>`;
                 }).join('');
             }
         });
@@ -1036,11 +1790,11 @@ async function initSectorClustering(ticker) {
 
             tr.innerHTML = `
                 <td style="font-weight: 700; font-family: monospace; color: ${isSel ? 'var(--color-cyan)' : 'var(--text-primary)'};">
-                    ${p.ticker} ${isSel ? '<span style="font-size:0.65rem; background:var(--color-cyan); color:#000; padding:1px 4px; border-radius:3px; margin-left:4px;">AKTİF</span>' : ''}
+                    ${chartEscapeHtml(p.ticker)} ${isSel ? '<span style="font-size:0.65rem; background:var(--color-cyan); color:#000; padding:1px 4px; border-radius:3px; margin-left:4px;">AKTİF</span>' : ''}
                 </td>
-                <td style="font-weight: 500;">${p.name}</td>
-                <td style="color: var(--text-secondary); font-size: 0.8rem;">${p.sector}</td>
-                <td><span class="score-badge-pill ${badgeBg}" style="font-size: 0.7rem;">${p.cluster_name}</span></td>
+                <td style="font-weight: 500;">${chartEscapeHtml(p.name)}</td>
+                <td style="color: var(--text-secondary); font-size: 0.8rem;">${chartEscapeHtml(p.sector)}</td>
+                <td><span class="score-badge-pill ${badgeBg}" style="font-size: 0.7rem;">${chartEscapeHtml(p.cluster_name)}</span></td>
                 <td style="font-weight: 700; color: ${p.roe >= 20 ? 'var(--color-emerald)' : 'var(--text-primary)'};">%${p.roe}</td>
                 <td style="font-weight: 600;">%${p.revenue_growth}</td>
                 <td style="font-weight: 600; color: ${p.debt_to_equity > 1.8 ? 'var(--color-rose)' : 'var(--text-secondary)'};">${p.debt_to_equity}x</td>
@@ -1174,26 +1928,90 @@ async function initTimeseriesEventStudy(ticker, quarter) {
     const selectElem = document.getElementById('eventQuarterSelect');
     const selectedQuarter = quarter || (selectElem ? selectElem.value : '2026/06') || '2026/06';
 
-    let data = null;
+    const cfgEsEarly = (window.QuantFluxConfig && window.QuantFluxConfig.event_study) || {};
+    const reqEventHalf = Math.max(1, Math.min(20, parseInt(cfgEsEarly.event_window_half || 5, 10)));
+    const reqEstWin = Math.max(30, Math.min(252, parseInt(cfgEsEarly.estimation_window || 100, 10)));
 
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2500);
-        const apiBase = window.location.origin || 'http://localhost:8080';
-        const res = await fetch(`${apiBase}/api/terminal/event-study/${activeTicker}?quarter=${encodeURIComponent(selectedQuarter)}`, {
-            signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        if (res.ok) {
-            data = await res.json();
+    let data = null;
+    const isStandaloneFile = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
+
+    if (!isStandaloneFile) {
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3500);
+            const apiBase = window.location.origin;
+            const qs = new URLSearchParams({
+                quarter: selectedQuarter,
+                event_window_half: String(reqEventHalf),
+                estimation_window: String(reqEstWin)
+            });
+            const res = await fetch(
+                `${apiBase}/api/terminal/event-study/${encodeURIComponent(activeTicker)}?${qs.toString()}`,
+                { signal: controller.signal }
+            );
+            clearTimeout(timeoutId);
+            if (res.ok) {
+                const apiRes = await res.json();
+                if (apiRes && Array.isArray(apiRes.curve) && apiRes.curve.length > 0 && apiRes.econometrics) {
+                    data = apiRes;
+                    if (window.QuantData) {
+                        window.QuantData.liveEventStudy = window.QuantData.liveEventStudy || {};
+                        window.QuantData.liveEventStudy[activeTicker] = apiRes;
+                    }
+                }
+            }
+        } catch (e) {
+            // Offline fallback to local event-study dataset
         }
-    } catch (e) {
-        console.warn('API event-study endpoint unavailable, falling back to local dataset:', e);
     }
 
+    const isLiveBackend = Boolean(data && data.data_source === 'sqlite_price_bars_capm_ols');
     if (!data || !data.curve) {
         data = getFallbackEventStudyData(activeTicker, selectedQuarter);
     }
+
+    const eventHalf = isLiveBackend
+        ? Number((data.econometrics && data.econometrics.event_window_half) || reqEventHalf)
+        : reqEventHalf;
+
+    // Only adapt curve locally when offline fallback was used; preserve exact backend CAPM OLS results
+    if (!isLiveBackend) {
+        const rawCurveMap = new Map((data.curve || []).map(pt => [pt.day, pt]));
+        const sigmaEps = (data.econometrics && data.econometrics.residual_std_pct ? data.econometrics.residual_std_pct : 1.25) / 100;
+        const adaptedCurve = [];
+        let runningCar = 0;
+        for (let d = -eventHalf; d <= eventHalf; d++) {
+            const existing = rawCurveMap.get(d);
+            const arDecimal = existing
+                ? (existing.ar_pct / 100)
+                : (d < 0 ? 0.0012 : 0.0015) * (data.surprise && data.surprise.surprise_pct < 0 ? -1 : 1);
+            const actualPct = existing ? existing.actual_return_pct : Number(((arDecimal + 0.003) * 100).toFixed(2));
+            const expectedPct = existing ? existing.expected_return_pct : 0.30;
+            runningCar += arDecimal;
+            const seCar = sigmaEps * Math.sqrt(adaptedCurve.length + 1);
+            const ciHalf = 1.96 * seCar;
+            adaptedCurve.push({
+                day: d,
+                day_label: d === 0 ? 't₀' : (d > 0 ? `+${d}` : `${d}`),
+                is_event_day: d === 0,
+                actual_return_pct: actualPct,
+                expected_return_pct: expectedPct,
+                ar_pct: Number((arDecimal * 100).toFixed(2)),
+                car_pct: Number((runningCar * 100).toFixed(2)),
+                ci_upper_pct: Number(((runningCar + ciHalf) * 100).toFixed(2)),
+                ci_lower_pct: Number(((runningCar - ciHalf) * 100).toFixed(2))
+            });
+        }
+        data = Object.assign({}, data, {
+            curve: adaptedCurve,
+            econometrics: Object.assign({}, data.econometrics, {
+                event_window: `[-${eventHalf}, +${eventHalf}] Gün`,
+                total_car_pct: Number((runningCar * 100).toFixed(2))
+            })
+        });
+    }
+    const esCardBadge = document.querySelector('#card-timeseries-eventstudy .badge');
+    if (esCardBadge) esCardBadge.innerText = `CAPM [-${eventHalf}, +${eventHalf}] Gün`;
 
     if (selectElem && selectElem.value !== data.quarter) {
         selectElem.value = data.quarter;
@@ -1336,8 +2154,8 @@ async function initTimeseriesEventStudy(ticker, quarter) {
             },
             xaxis: {
                 dtick: 1,
-                tickvals: [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5],
-                ticktext: ['t-5', 't-4', 't-3', 't-2', 't-1', 't₀ (Bilanço)', 't+1', 't+2', 't+3', 't+4', 't+5'],
+                tickvals: xVals,
+                ticktext: xVals.map(d => d === 0 ? 't₀ (Bilanço)' : (d > 0 ? `t+${d}` : `t${d}`)),
                 gridcolor: 'rgba(255, 255, 255, 0.05)',
                 color: '#94A3B8',
                 zeroline: false
@@ -1360,8 +2178,8 @@ async function initTimeseriesEventStudy(ticker, quarter) {
                 },
                 {
                     type: 'line',
-                    x0: -5.5,
-                    x1: 5.5,
+                    x0: -eventHalf - 0.5,
+                    x1: eventHalf + 0.5,
                     y0: 0,
                     y1: 0,
                     line: { color: 'rgba(255, 255, 255, 0.2)', width: 1 }

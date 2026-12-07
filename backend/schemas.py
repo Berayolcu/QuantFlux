@@ -71,6 +71,11 @@ class CSVUploadResult(BaseModel):
     warnings: List[str] = []
     errors: List[CSVParseErrorDetail] = []
     sample_records: List[Dict[str, Any]] = []
+    total_statements_for_ticker: int = 0
+    merged_periods: List[str] = []
+    price_bars_count: int = 0
+    auto_price_synced: bool = False
+    data_source: str = "user_uploaded_csv"
 
 
 class PointInTimeQuery(BaseModel):

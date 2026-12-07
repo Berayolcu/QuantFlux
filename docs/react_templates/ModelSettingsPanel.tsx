@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useState, useEffect } from "react";
 import {
   Sliders,
@@ -148,7 +146,7 @@ export default function ModelSettingsPanel({
     let isMounted = true;
     async function loadConfig() {
       try {
-        const res = await fetch(`${apiUrl}/api/model-configs/active`);
+        const res = await fetch(`${apiUrl}/api/terminal/model-configs/active`);
         if (res.ok) {
           const data: ModelConfigPayload = await res.json();
           if (isMounted) {
@@ -218,7 +216,7 @@ export default function ModelSettingsPanel({
 
     // 3. SQLite Persistence via API
     try {
-      const res = await fetch(`${apiUrl}/api/model-configs/save`, {
+      const res = await fetch(`${apiUrl}/api/terminal/model-configs/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedPayload)
@@ -242,7 +240,7 @@ export default function ModelSettingsPanel({
   const handleReset = async () => {
     setSaving(true);
     try {
-      const res = await fetch(`${apiUrl}/api/model-configs/reset`, { method: "POST" });
+      const res = await fetch(`${apiUrl}/api/terminal/model-configs/reset`, { method: "POST" });
       if (res.ok) {
         const json = await res.json();
         setConfig(json.config || DEFAULT_CONFIG);

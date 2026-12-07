@@ -1,46 +1,82 @@
 """
 QuantFlux Algorithmic Risk Engine & Big Data Stream (v3.2)
-FastAPI Python Application
+Unified FastAPI Python Application
 Run with: uvicorn backend.fastapi_app:app --reload --port 8000
 """
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List, Optional, Dict, Any
-import os, json, math
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import os
 
-from backend.database import init_db
+from backend.env_loader import load_project_dotenv
+
+# Automatically load project-root `.env` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, etc.) on startup
+load_project_dotenv()
+
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from backend.company_data import get_company_data, list_companies, seed_canonical_statements
+from backend.database import get_db, init_db
+from backend.routers.copilot import router as copilot_router
 from backend.routers.financials import router as financials_router
-from backend.routers.pipeline import router as pipeline_router
-from backend.routers.terminal import router as terminal_router
+from backend.routers.pipeline import (
+    bist100_router,
+    router as pipeline_router,
+)
+from backend.routers.terminal import (
+    model_configs_router,
+    router as terminal_router,
+)
+
+WORKSPACE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(WORKSPACE_DIR, "pulsedata-ops")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        init_db()
+        seed_canonical_statements()
+    except Exception as e:
+        print(f"Database init error: {e}")
+    yield
+
 
 app = FastAPI(
     title="QuantFlux Algorithmic Risk Engine API",
     version="3.2",
-    description="Big Data Stream, Financial Statement Analytics, Event Study, and Multi-Factor Econometrics API."
+    description="Big Data Stream, Financial Statement Analytics, Event Study, and Multi-Factor Econometrics API.",
+    lifespan=lifespan,
 )
+
+# Secure CORS configuration: never combine wildcard '*' with allow_credentials=True
+_raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000",
+)
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+ALLOW_CREDENTIALS = "*" not in ALLOWED_ORIGINS
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Initialize database tables
-@app.on_event("startup")
-def on_startup():
-    try:
-        init_db()
-    except Exception as e:
-        print(f"Database init error: {e}")
-
-# Mount Routers
+# Mount API Routers BEFORE StaticFiles
 app.include_router(financials_router)
 app.include_router(pipeline_router)
+app.include_router(bist100_router)
 app.include_router(terminal_router)
+app.include_router(model_configs_router)
+app.include_router(copilot_router)
+
 
 class MacroStressRequest(BaseModel):
     ticker: str = "THYAO"
@@ -49,53 +85,64 @@ class MacroStressRequest(BaseModel):
     rateShock: float = 0.0    # Policy rate shock in bps
     revShock: float = 0.0     # Volume/Revenue shock %
 
+
 @app.get("/health")
 def health_check():
     return {
         "status": "healthy",
         "engine": "QuantFlux v3.2 Risk Engine",
-        "timestamp": "2026-10-11T16:33:18Z"
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
 
 @app.get("/api/companies")
-def get_companies():
-    return [
-        {"ticker": "THYAO", "name": "Türk Hava Yolları A.O.", "sector": "Havacılık / Ulaştırma", "bist": "BIST 30"},
-        {"ticker": "KCHOL", "name": "Koç Holding A.Ş.", "sector": "Holding / Yatırım", "bist": "BIST 30"},
-        {"ticker": "AGHOL", "name": "AG Anadolu Grubu Holding A.Ş.", "sector": "Holding / İçecek & Perakende", "bist": "BIST 30"},
-        {"ticker": "BERA", "name": "Bera Holding A.Ş.", "sector": "İmalat / Çeşitlendirilmiş", "bist": "BIST 100"}
-    ]
+def get_companies(db: Session = Depends(get_db)):
+    return list_companies(db=db)
+
 
 @app.post("/api/stress-test")
-def run_stress_test(req: MacroStressRequest):
-    from backend.api_server import get_company_data
-    comp = get_company_data(req.ticker)
-    latest = comp['statements'][0] if comp and 'statements' in comp and comp['statements'] else {}
-    base_net = float(latest.get('net_kar', 38.5e9))
-    base_rev = float(latest.get('net_satislar', 290.0e9))
-    base_cost = abs(float(latest.get('costOfSales', base_rev * 0.75))) or (base_rev * 0.75)
+def run_stress_test(req: MacroStressRequest, db: Session = Depends(get_db)):
+    """Canonical stress test wrapper delegating directly to StressTestingEngine."""
+    from backend.stress_test import StressTestingEngine
 
-    stressed_rev = base_rev * (1 + req.revShock / 100)
-    stressed_cost = base_cost * (1 + (req.costShock / 100) + (req.fxShock / 100 * 0.35))
-    fx_cash_hedge = base_net * (req.fxShock / 100) * 0.4
-    rate_impact = base_cost * (req.rateShock / 10000) * 0.08
-
-    stressed_net = base_net + (stressed_rev - base_rev) - (stressed_cost - base_cost) + fx_cash_hedge - rate_impact
-    diff_pct = ((stressed_net - base_net) / base_net) * 100
-
-    vol_multiplier = 1 + (abs(req.fxShock) + req.costShock + abs(req.rateShock) / 100) / 80
-    stressed_var = abs(stressed_net) * 0.045 * vol_multiplier
-
+    # req.revShock uses negative values for revenue contraction (e.g. -20 => 20% contraction)
+    sim = StressTestingEngine.simulate_stress_scenario(
+        ticker=req.ticker,
+        cogs_increase_pct=req.costShock,
+        fx_shock_pct=req.fxShock,
+        interest_rate_hike_bps=req.rateShock,
+        demand_contraction_pct=-req.revShock,
+        db=db,
+    )
+    kpis = sim["kpis"]
     return {
-        "ticker": req.ticker,
-        "baseNetIncome": base_net,
-        "stressedNetIncome": stressed_net,
-        "netIncomeChangePct": round(diff_pct, 2),
-        "stressedVaR99": round(stressed_var, 2),
-        "stressedCVaR": round(stressed_var * 1.35, 2),
-        "liquidityStatus": "STABLE" if stressed_net > 0 else "DISTRESSED"
+        "ticker": sim["ticker"],
+        "baseNetIncome": kpis["base_net_income_raw"],
+        "stressedNetIncome": kpis["stressed_net_income_raw"],
+        "netIncomeChangePct": kpis["net_income_diff_pct"],
+        "stressedVaR99": kpis["stressed_var_99_raw"],
+        "stressedCVaR": kpis["stressed_cvar_99_raw"],
+        "liquidityStatus": kpis["liquidity_status"],
+        "simulation": sim,
     }
+
+
+# Secure StaticFiles mounts: ONLY expose pulsedata-ops/, never the workspace root, DB, or backend/
+if os.path.isdir(FRONTEND_DIR):
+    app.mount(
+        "/pulsedata-ops",
+        StaticFiles(directory=FRONTEND_DIR, html=True),
+        name="frontend-legacy",
+    )
+    app.mount(
+        "/",
+        StaticFiles(directory=FRONTEND_DIR, html=True),
+        name="frontend",
+    )
+
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("backend.fastapi_app:app", host="0.0.0.0", port=8000, reload=True)
+
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("backend.fastapi_app:app", host="0.0.0.0", port=port, reload=True)

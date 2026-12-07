@@ -12,6 +12,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <link rel="stylesheet" href="css/fx.css">
 </head>
 <body data-theme="dark">
 
@@ -26,8 +28,31 @@
                 <div style="font-size:0.65rem; color:var(--text-muted); margin-top:4px; margin-left:2px; letter-spacing:0.05em;">Algorithmic Risk Engine & Big Data Stream (v3.2)</div>
             </div>
 
-            <nav class="sidebar-nav">
-                <span class="nav-section-title">TERMINAL & ANALYTICS</span>
+            <nav class="sidebar-nav" aria-label="Ana Site Menüsü">
+                <span class="nav-section-title">SİTE SAYFALARI (4 SAYFA)</span>
+
+                <a href="index.html" class="nav-item active" aria-current="page">
+                    <i data-lucide="home"></i>
+                    <span>Anasayfa (Terminal)</span>
+                    <span class="page-num-pill">01</span>
+                </a>
+                <a href="piyasalar.html" class="nav-item">
+                    <i data-lucide="table-2"></i>
+                    <span>Piyasalar &amp; Tablolar</span>
+                    <span class="page-num-pill">02</span>
+                </a>
+                <a href="akademi.html" class="nav-item">
+                    <i data-lucide="play-circle"></i>
+                    <span>Medya &amp; Akademi</span>
+                    <span class="page-num-pill">03</span>
+                </a>
+                <a href="iletisim.html" class="nav-item">
+                    <i data-lucide="mail-check"></i>
+                    <span>Analiz Talebi &amp; İletişim</span>
+                    <span class="page-num-pill">04</span>
+                </a>
+
+                <span class="nav-section-title" style="margin-top: 16px;">TERMINAL &amp; ANALYTICS</span>
                 
                 <a href="#" class="nav-item active" data-view="view-overview">
                     <i data-lucide="layout-dashboard"></i>
@@ -97,39 +122,72 @@
         <main class="main-content">
             <!-- Header -->
             <header class="top-header">
-                <div class="search-bar">
-                    <i data-lucide="search"></i>
-                    <input type="text" placeholder="Sembol veya dönem ara (örn: THYAO, 2023/12)...">
-                </div>
+                <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
+                    <a href="index.html" class="portal-topnav-link active"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
+                    <a href="piyasalar.html" class="portal-topnav-link"><i data-lucide="table-2"></i> Piyasalar</a>
+                    <a href="akademi.html" class="portal-topnav-link"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
+                    <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
+                </nav>
                 <div class="header-actions">
+                    <div class="search-bar header-search-bar bist-live-search-bar" id="globalSearch" title="Herhangi bir BIST hisse kodu yazıp Enter'a veya BIST'ten Çek butonuna basın (örn: ASELS, EREGL, TUPRS, MGROS)">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="searchInput" placeholder="BIST kodu yaz (ASELS, EREGL, TUPRS)..." autocomplete="off">
+                        <button type="button" id="fetchBistBtn" class="bist-fetch-btn" title="Yahoo Finance üzerinden canlı BIST fiyat + bilanço çek">
+                            <i data-lucide="download-cloud" class="bist-fetch-icon"></i>
+                            <span class="bist-fetch-spinner" aria-hidden="true"></span>
+                            <span class="bist-fetch-label">BIST'ten Çek</span>
+                        </button>
+                    </div>
                     
-                    <div class="company-select-badge" title="Aktif BIST Şirketini Seç">
+                    <div class="company-select-badge" title="BIST-100 Şirket Seçici (100 Hisse)">
                         <i data-lucide="building-2" class="text-cyan" style="width:16px;"></i>
-                        <select id="companySelector">
-                            <option value="THYAO" selected>THYAO - Türk Hava Yolları</option>
-                            <option value="KCHOL">KCHOL - Koç Holding</option>
-                            <option value="AGHOL">AGHOL - AG Anadolu Grubu</option>
-                            <option value="BERA">BERA - Bera Holding</option>
+                        <select id="companySelector" aria-label="Aktif BIST Şirketini Seç">
+                            <optgroup label="★ Analizi Hazır / Veritabanında">
+                                <option value="THYAO" selected>THYAO — Türk Hava Yolları</option>
+                                <option value="PGSUS">PGSUS — Pegasus Hava Taşımacılığı</option>
+                                <option value="KCHOL">KCHOL — Koç Holding</option>
+                                <option value="AGHOL">AGHOL — AG Anadolu Grubu Holding</option>
+                                <option value="BERA">BERA — Bera Holding</option>
+                            </optgroup>
                             <option value="CUSTOM" id="customCompanyOption" disabled>📂 Özel Yüklenen Bilanço</option>
                         </select>
                     </div>
 
-                    <span id="uploadStatusBadge" class="badge" style="background:var(--bg-panel-hover); border:1px solid var(--border-light); color:var(--text-secondary); display:flex; align-items:center; height:36px; padding:0 12px; font-weight:500;">
+                    <span id="uploadStatusBadge" class="badge" style="background:var(--bg-panel-hover); border:1px solid var(--border-light); color:var(--text-secondary); display:inline-flex; align-items:center; min-height:32px; height:auto; padding:4px 10px; font-weight:500; font-size:0.72rem; margin-left:0;">
                         Durum: THYAO Aktif (4 Dönem)
                     </span>
 
-                    <a href="#" id="downloadSampleBtn" style="font-size:0.8rem; color:var(--color-cyan); text-decoration:none; margin-right:8px;" data-i18n="download_sample">Örnek Bilanço Şablonu (.csv)</a>
+                    <a href="#" id="downloadSampleBtn" style="font-size:0.76rem; color:var(--color-cyan); text-decoration:none; white-space:nowrap;" data-i18n="download_sample">Örnek Şablon (.csv)</a>
 
                     <label class="btn btn-secondary upload-btn" style="cursor: pointer;" title="Bilanço Veri Seti Yükle (.xls, .csv)">
                         <i data-lucide="upload-cloud"></i> 
-                        <span style="display: none; @media(min-width:768px){display:inline;}" data-i18n="upload_btn">📂 Bilanço Yükle (.xls, .csv)</span>
+                        <span class="upload-btn-label" data-i18n="upload_btn">📂 Bilanço Yükle (.csv/.xls)</span>
                         <input type="file" accept=".csv, .json, .xls, .xlsx" id="dataset-upload" style="display: none;">
                     </label>
 
-                    <button class="icon-btn">
-                        <i data-lucide="bell"></i>
-                        <span class="notification-dot"></span>
+                    <button type="button" class="qf-header-pill-btn" id="qfCmdPaletteBtn" title="Spotlight Komut Paletini Aç (⌘K / Ctrl+K)" aria-label="Komut Paleti">
+                        <i data-lucide="command" style="width:14px; height:14px;"></i>
+                        <kbd class="qf-kbd-badge">⌘K</kbd>
                     </button>
+                    <button type="button" class="qf-header-pill-btn qf-tour-trigger-btn" id="qfTourBtn" title="4 Adımlı Etkileşimli Vitrin Turunu Başlat" aria-label="Vitrin Turu">
+                        <i data-lucide="compass" style="width:14px; height:14px;"></i>
+                        <span>Tur</span>
+                    </button>
+
+                    <div class="notif-wrapper">
+                        <button class="icon-btn" id="notificationBellBtn" title="Veri Kaynağı, Proxy &amp; Anomali Bildirimleri">
+                            <i data-lucide="bell"></i>
+                            <span class="notification-dot"></span>
+                        </button>
+                        <div class="notif-popover glass" id="notificationPopover" role="dialog" aria-label="Veri ve Risk Bildirimleri">
+                            <div class="notif-popover-header">
+                                <span>Veri Şeffaflığı &amp; Anomali Notları</span>
+                            </div>
+                            <div class="notif-popover-body" id="notificationPopoverBody">
+                                <div class="notif-item notif-info"><strong>Yükleniyor...</strong><span>Aktif şirket verileri kontrol ediliyor.</span></div>
+                            </div>
+                        </div>
+                    </div>
                     <button class="btn btn-primary" id="aiReportBtn">
                         <i data-lucide="sparkles"></i> <span data-i18n="ai_report_btn">⚡ QuantFlux Sinyal Raporu</span>
                     </button>
@@ -138,9 +196,14 @@
 
             <!-- View: Overview -->
             <div id="view-overview" class="dashboard-container view-container active">
-                <div class="page-title">
-                    <h1 data-i18n="title_overview">Portföy & Risk Terminali</h1>
-                    <p data-i18n="desc_overview">Gerçek zamanlı piyasa verisi, risk simülasyonu ve volatilite tahminleri.</p>
+                <div class="page-title overview-title-row">
+                    <div>
+                        <div class="company-title-with-badge">
+                            <h1 id="overviewCompanyTitle" data-i18n="title_overview">Portföy &amp; Risk Terminali</h1>
+                            <span id="companyDataSourceBadge" class="data-source-badge badge-live-bist" title="Aktif şirket veri kaynağı">● CANLI BIST (Yahoo Finance)</span>
+                        </div>
+                        <p id="overviewCompanySubtitle" data-i18n="desc_overview">Gerçek zamanlı piyasa verisi, risk simülasyonu ve volatilite tahminleri.</p>
+                    </div>
                 </div>
 
                 <!-- KPIs -->
@@ -225,13 +288,18 @@
                 <!-- Charts Grid -->
                 <div class="charts-grid">
                     <div class="chart-card glass span-2">
-                        <div class="chart-header">
+                        <div class="chart-header chart-header-row">
                             <div>
                                 <h2 data-i18n="chart_trends">Bilanço Trendleri & Gelecek Yıl Projeksiyonu</h2>
                                 <p data-i18n="chart_trends_desc">Net Satışlar ve Net Kar tahmin eğrisi.</p>
                             </div>
+                            <span id="overviewTrendMeta" class="chart-scope-pill">Bilanço dönemi yükleniyor...</span>
                         </div>
                         <div class="chart-body" id="timeSeriesContainer">
+                            <div class="chart-loading-overlay" id="overviewTrendLoading" style="display:none;">
+                                <span class="qf-spinner"></span>
+                                <span class="chart-loading-text">Canlı BIST verileri yükleniyor...</span>
+                            </div>
                             <div class="empty-state-banner" style="cursor: pointer; transition: 0.3s;" onmouseover="this.style.borderColor='var(--color-cyan)';" onmouseout="this.style.borderColor='var(--border-light)';" onclick="document.getElementById('dataset-upload').click();">
                                 <i data-lucide="bar-chart-2"></i>
                                 <p data-i18n="empty_chart_1">📊 Lütfen analizi başlatmak için bir Bilanço (XLS/CSV) veri seti yükleyin.</p>
@@ -241,13 +309,18 @@
                     </div>
 
                     <div class="chart-card glass">
-                        <div class="chart-header">
+                        <div class="chart-header chart-header-row">
                             <div>
                                 <h2 data-i18n="chart_dist">Varlık & Kaynak Dağılımı</h2>
                                 <p data-i18n="chart_dist_desc">Aktif ve Pasif dağılımının karşılaştırmalı analizi.</p>
                             </div>
+                            <span id="overviewDistMeta" class="chart-scope-pill">--</span>
                         </div>
                         <div class="chart-body" style="height: 280px;" id="varDistContainer">
+                            <div class="chart-loading-overlay" id="overviewDistLoading" style="display:none;">
+                                <span class="qf-spinner"></span>
+                                <span class="chart-loading-text">Bilanço dağılımı güncelleniyor...</span>
+                            </div>
                             <div class="empty-state-banner" style="cursor: pointer; transition: 0.3s;" onmouseover="this.style.borderColor='var(--color-cyan)';" onmouseout="this.style.borderColor='var(--border-light)';" onclick="document.getElementById('dataset-upload').click();">
                                 <i data-lucide="pie-chart"></i>
                                 <p data-i18n="empty_chart_1">📊 Lütfen analizi başlatmak için bir Bilanço (XLS/CSV) veri seti yükleyin.</p>
@@ -447,17 +520,17 @@
                         <p data-i18n="ts_desc">Makine öğrenimi ve istatistiksel modeller ile zaman serisi tahmini.</p>
                     </div>
                     <div class="control-bar" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                        <div class="button-group" style="display: flex; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 6px; overflow: hidden;">
-                            <button class="btn active" style="border: none; border-radius: 0; background: var(--color-cyan); color: #000; padding: 8px 12px; font-weight: 500;">LSTM Neural Net</button>
-                            <button class="btn" style="border: none; border-radius: 0; background: transparent; padding: 8px 12px; font-weight: 500;">ARIMA (p,d,q)</button>
-                            <button class="btn" style="border: none; border-radius: 0; background: transparent; padding: 8px 12px; font-weight: 500;">Prophet Trend</button>
+                        <div class="button-group" id="tsModelGroup" style="display: flex; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 6px; overflow: hidden;">
+                            <button type="button" class="btn active" data-model="lstm" style="border: none; border-radius: 0; background: var(--color-cyan); color: #000; padding: 8px 12px; font-weight: 500;">Holt-Winters Damped</button>
+                            <button type="button" class="btn" data-model="arima" style="border: none; border-radius: 0; background: transparent; padding: 8px 12px; font-weight: 500;">ARIMA (p,d,q)</button>
+                            <button type="button" class="btn" data-model="prophet" style="border: none; border-radius: 0; background: transparent; padding: 8px 12px; font-weight: 500;">Holt Trend</button>
                         </div>
-                        <select class="dark-select" style="padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border-light); background: var(--bg-card); color: var(--text-primary);">
+                        <select id="tsHorizonSelect" class="dark-select" style="padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border-light); background: var(--bg-card); color: var(--text-primary);">
                             <option value="7">7 Gün</option>
                             <option value="30" selected>30 Gün</option>
                             <option value="90">90 Gün</option>
                         </select>
-                        <button class="btn btn-primary" style="display: flex; align-items: center; gap: 8px;">
+                        <button type="button" id="tsRunOptBtn" class="btn btn-primary" style="display: flex; align-items: center; gap: 8px;">
                             <i data-lucide="play" style="width: 16px;"></i> <span data-i18n="ts_run">Optimizasyonu Çalıştır</span>
                         </button>
                     </div>
@@ -483,10 +556,15 @@
                 </div>
 
                 <div class="chart-card glass" style="margin-top: 24px;">
-                    <div class="chart-header">
-                        <h2 data-i18n="ts_chart">Fiyat Yolu Tahmini & Güven Aralıkları (LSTM)</h2>
+                    <div class="chart-header chart-header-row">
+                        <h2 data-i18n="ts_chart">Fiyat Yolu Tahmini &amp; Güven Aralıkları (Statsmodels)</h2>
+                        <span id="tsChartScopeMeta" class="chart-scope-pill">Veri kapsamı yükleniyor...</span>
                     </div>
-                    <div class="chart-body" style="height: 350px;">
+                    <div class="chart-body" id="tsDeepChartContainer" style="height: 360px; position:relative;">
+                        <div class="chart-loading-overlay" id="tsDeepLoading" style="display:none;">
+                            <span class="qf-spinner"></span>
+                            <span class="chart-loading-text">Zaman serisi ve statsmodels tahmini hesaplanıyor...</span>
+                        </div>
                         <canvas id="chart-timeseries-deep"></canvas>
                     </div>
                 </div>
@@ -779,14 +857,17 @@
 
             <!-- View: Risk -->
             <div id="view-risk" class="dashboard-container view-container" style="display: none;">
-                <div class="page-title">
-                    <h1 data-i18n="risk_title">Risk & Portföy (VaR)</h1>
-                    <p data-i18n="risk_desc">Parametrik ve tarihsel simülasyon metodlarıyla risk analizi.</p>
+                <div class="page-title" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h1 data-i18n="risk_title">Risk &amp; Portföy (VaR)</h1>
+                        <p data-i18n="risk_desc">SQLite gerçek günlük kapanış fiyatları üzerinden Normal, Student's t VaR, CVaR, Max Drawdown ve 6x6 Korelasyon analizi.</p>
+                    </div>
+                    <span id="riskEngineSourceBadge" class="badge-live-cyan"><span class="pulse-dot"></span> SQLite price_bars · Gerçek Risk Motoru</span>
                 </div>
 
                 <div class="kpi-grid">
                     <div class="kpi-card glass">
-                        <div class="kpi-header"><span class="kpi-label" data-i18n="kpi_pvar">Parametrik VaR (%99, 1-Gün)</span></div>
+                        <div class="kpi-header"><span class="kpi-label" data-i18n="kpi_pvar">Parametrik Student's t VaR (%99, 1-Gün)</span></div>
                         <div class="kpi-body"><h3 class="kpi-value text-rose" id="paramVarKpi">--</h3></div>
                     </div>
                     <div class="kpi-card glass">
@@ -794,7 +875,7 @@
                         <div class="kpi-body"><h3 class="kpi-value text-rose" id="histVarKpi">--</h3></div>
                     </div>
                     <div class="kpi-card glass">
-                        <div class="kpi-header"><span class="kpi-label" data-i18n="kpi_cvar">Expected Shortfall (CVaR)</span></div>
+                        <div class="kpi-header"><span class="kpi-label" data-i18n="kpi_cvar">Expected Shortfall (CVaR %99)</span></div>
                         <div class="kpi-body"><h3 class="kpi-value text-rose" id="cvarKpi">--</h3></div>
                     </div>
                     <div class="kpi-card glass">
@@ -803,11 +884,11 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px;">
+                <div class="responsive-grid-2" style="margin-top: 24px;">
                     <div class="chart-card glass">
                         <div class="chart-header">
-                            <h2 data-i18n="risk_chart1">Getiri Dağılımı & VaR Cut-off</h2>
-                            <p data-i18n="risk_chart1_desc">Normal vs. Fat-tail Student's t</p>
+                            <h2 data-i18n="risk_chart1">Getiri Dağılımı &amp; VaR Cut-off</h2>
+                            <p id="riskDistSubtitle" data-i18n="risk_chart1_desc">Gerçek Getiri Histogramı · Normal vs. Fat-tail Student's t</p>
                         </div>
                         <div class="chart-body" style="height: 300px;">
                             <canvas id="chart-risk-dist"></canvas>
@@ -815,11 +896,11 @@
                     </div>
                     <div class="chart-card glass">
                         <div class="chart-header">
-                            <h2 data-i18n="risk_chart2">Varlık Risk Katkısı</h2>
-                            <p data-i18n="risk_chart2_desc">Marginal Risk Contributions</p>
+                            <h2 id="assetRiskTitle" data-i18n="risk_chart2">Risk Ayrıştırması (Sistematik vs. Şirkete Özgü)</h2>
+                            <p id="assetRiskSubtitle" data-i18n="risk_chart2_desc">CAPM Varyans Ayrıştırması (XU100 β²σₘ² vs. Artık Risk — %100 Toplam)</p>
                         </div>
                         <div class="chart-body" style="height: 300px; display: flex; justify-content: center; align-items: center;">
-                            <div style="width: 100%; max-width: 250px; height: 100%;">
+                            <div style="width: 100%; max-width: 280px; height: 100%;">
                                 <canvas id="chart-asset-risk"></canvas>
                             </div>
                         </div>
@@ -827,48 +908,23 @@
                 </div>
 
                 <div class="table-card glass" style="margin-top: 24px; padding: 24px;">
-                    <div class="card-header" style="margin-bottom: 20px;">
-                        <h2 data-i18n="corr_header">Korelasyon Matrisi (Correlation Heatmap)</h2>
+                    <div class="card-header" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <div>
+                            <h2 data-i18n="corr_header">Gerçek 6x6 BIST Korelasyon Matrisi (Pearson Heatmap)</h2>
+                            <p id="riskCorrelationMeta" style="font-size: 0.78rem; color: var(--text-secondary); margin: 4px 0 0 0;">SQLite price_bars günlük kapanış getirileri üzerinden hesaplanır.</p>
+                        </div>
                     </div>
                     <div style="overflow-x: auto;">
-                        <table style="width: 100%; border-collapse: collapse; text-align: center; color: var(--text-primary); font-family: monospace; font-size: 0.9rem;">
+                        <table id="riskCorrelationTable" style="width: 100%; border-collapse: collapse; text-align: center; color: var(--text-primary); font-family: monospace; font-size: 0.88rem;">
                             <thead>
                                 <tr>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);"></th>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">BIST30</th>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">Brent Petrol</th>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">Altın</th>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">BTC</th>
+                                    <th style="padding: 10px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">Sembol</th>
+                                    <th style="padding: 10px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02);">Yükleniyor...</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02); text-align: left;">BIST30</th>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.4);">1.00</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.1);">0.24</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(244, 63, 94, 0.15);">-0.15</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.2);">0.32</td>
-                                </tr>
-                                <tr>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02); text-align: left;">Brent Petrol</th>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.1);">0.24</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.4);">1.00</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.25);">0.45</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(244, 63, 94, 0.08);">-0.08</td>
-                                </tr>
-                                <tr>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02); text-align: left;">Altın</th>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(244, 63, 94, 0.15);">-0.15</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.25);">0.45</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.4);">1.00</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.1);">0.12</td>
-                                </tr>
-                                <tr>
-                                    <th style="padding: 12px; border: 1px solid var(--border-light); background: rgba(255,255,255,0.02); text-align: left;">BTC</th>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.2);">0.32</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(244, 63, 94, 0.08);">-0.08</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.1);">0.12</td>
-                                    <td style="padding: 12px; border: 1px solid var(--border-light); background: rgba(6, 182, 212, 0.4);">1.00</td>
+                                    <td colspan="2" style="padding: 16px; color: var(--text-secondary);">Gerçek korelasyon matrisi hesaplanıyor...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1063,13 +1119,13 @@
                         </div>
                         <div class="kpi-body">
                             <h3 class="kpi-value text-cyan" id="fundPeVal">--</h3>
-                            <span style="font-size: 0.75rem; color: var(--text-muted);" id="fundPeSector">Sektör Ort: 8.4x</span>
+                            <span style="font-size: 0.75rem; color: var(--text-muted);" id="fundPeSector">Yıllıklandırılmış F/K</span>
                         </div>
                     </div>
                     <div class="kpi-card glass">
                         <div class="kpi-header">
                             <span class="kpi-label">PD/DD (Piyasa / Defter)</span>
-                            <span class="trend positive"><i data-lucide="shield-check" style="width:12px;"></i> Sağlıklı</span>
+                            <span class="trend neutral" id="fundPbBadge">Değerleme</span>
                         </div>
                         <div class="kpi-body">
                             <h3 class="kpi-value text-emerald" id="fundPbVal">--</h3>
@@ -1089,7 +1145,7 @@
                     <div class="kpi-card glass">
                         <div class="kpi-header">
                             <span class="kpi-label">Hisse Başına Kâr (EPS)</span>
-                            <span class="trend positive">+%24 YoY</span>
+                            <span class="trend neutral" id="fundEpsTrend">-- YoY</span>
                         </div>
                         <div class="kpi-body">
                             <h3 class="kpi-value text-cyan" id="fundEpsVal">₺--</h3>
@@ -1256,12 +1312,12 @@
                 </div>
 
                 <!-- CAR Curve Chart & Econometric Panel -->
-                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+                <div class="responsive-grid-2-1">
                     <div class="chart-card glass">
                         <div class="chart-header">
                             <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                 <div>
-                                    <h2 data-i18n="es_chart_car">Kümülatif Anormal Getiri (CAR) Zaman Yolu [-10, +10 Gün]</h2>
+                                    <h2 id="esCarChartTitle" data-i18n="es_chart_car">Kümülatif Anormal Getiri (CAR) Zaman Yolu [-5, +5 Gün]</h2>
                                     <p data-i18n="es_chart_car_desc">Bilanço açıklanma günü (t=0) etrafındaki piyasa fiyatlaması ve %95 güven aralığı.</p>
                                 </div>
                                 <span class="badge" style="background: var(--color-cyan); color: #000; font-weight: 700;">t=0 OLAY GÜNÜ</span>
@@ -1281,11 +1337,11 @@
                             <div style="display: flex; flex-direction: column; gap: 14px; font-size: 0.85rem;">
                                 <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 8px;">
                                     <span style="color: var(--text-secondary);">Tahmin Penceresi:</span>
-                                    <strong style="font-family: monospace;">[-120, -11] Gün</strong>
+                                    <strong style="font-family: monospace;" id="esEstWindowVal">[-120, -21] Gün</strong>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 8px;">
                                     <span style="color: var(--text-secondary);">Olay Penceresi (Event):</span>
-                                    <strong style="font-family: monospace;">[-10, +10] Gün</strong>
+                                    <strong style="font-family: monospace;" id="esEventWindowVal">[-5, +5] Gün</strong>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 8px;">
                                     <span style="color: var(--text-secondary);">CAAR (Ortalama CAR):</span>
@@ -1433,7 +1489,7 @@
                 </div>
 
                 <!-- Factor Risk Attribution & Interactive Simulator -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                <div class="responsive-grid-2">
                     <div class="chart-card glass">
                         <div class="chart-header">
                             <h2 data-i18n="mf_chart_attr">Risk Ayrıştırması & Faktör Varyans Katkısı</h2>
@@ -1960,7 +2016,7 @@
                             <span class="badge badge-emerald" id="cfgDbSyncBadge" style="font-size: 0.72rem; padding: 2px 8px;"><i data-lucide="database" style="width: 12px; height: 12px; display: inline;"></i> SQLite: Senkronize</span>
                         </div>
                         <p data-i18n="settings_desc" style="color: var(--text-secondary); font-size: 0.88rem; margin: 0;">
-                            LSTM zaman serisi, Student's t VaR, Bilanço Event Study ve Çok Faktörlü Panel Regresyon parametrelerinin dinamik yönetim merkezi.
+                            Holt-Winters / ARIMA zaman serisi, Student's t VaR, Bilanço Event Study ve Çok Faktörlü Panel Regresyon parametrelerinin dinamik yönetim merkezi.
                         </p>
                     </div>
                     <div style="display: flex; gap: 10px;">
@@ -1973,16 +2029,16 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; margin-top: 16px;">
+                <div class="responsive-grid-settings" style="margin-top: 16px;">
                     <!-- Section 1: Time Series & LSTM Deep Learning -->
                     <div class="settings-section-card glass" style="border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);">
                         <div class="card-header" style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
                             <div style="display: flex; align-items: center; justify-content: space-between;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <i data-lucide="line-chart" class="text-cyan" style="width: 18px; height: 18px;"></i>
-                                    <h2 style="font-size: 1.05rem; font-weight: 600; margin: 0;">1. LSTM & Zaman Serisi Modeli</h2>
+                                    <h2 style="font-size: 1.05rem; font-weight: 600; margin: 0;">1. Zaman Serisi Tahmin Modeli</h2>
                                 </div>
-                                <span class="text-muted" style="font-size: 0.75rem;">PyTorch / Sequential</span>
+                                <span class="text-muted" style="font-size: 0.75rem;">statsmodels · Holt-Winters / ARIMA</span>
                             </div>
                         </div>
                         <div class="settings-grid">
@@ -2000,7 +2056,7 @@
                                     <span id="cfgForecastHorizonVal" style="color:var(--color-cyan); font-weight: 700;">20 Gün</span>
                                 </label>
                                 <input type="range" class="sim-slider" id="cfgForecastHorizonSlider" min="5" max="60" value="20" step="5">
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">İleriye dönük fiyat projeksiyon penceresi ($t+n$).</span>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">İleriye dönük fiyat projeksiyon penceresi (t + n).</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label"><span>Güven Aralığı (Confidence Band)</span></label>
@@ -2050,7 +2106,7 @@
                                     <span id="cfgStudentsDfVal" style="color:var(--color-rose); font-weight: 700;">5.0 (Ağır Kuyruk)</span>
                                 </label>
                                 <input type="range" class="sim-slider" id="cfgStudentsDfSlider" min="2.5" max="30.0" value="5.0" step="0.5">
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">$df \rightarrow 3$: Ekstrem leptokurtik, $df \rightarrow 30$: Gauss normal dağılımı.</span>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">df &rarr; 3: Ekstrem leptokurtik, df &rarr; 30: Gauss normal dağılımı.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label">
@@ -2112,7 +2168,7 @@
                                     <span id="cfgEstWindowVal" style="color:var(--color-emerald); font-weight: 700;">100 Gün [-120, -21]</span>
                                 </label>
                                 <input type="range" class="sim-slider" id="cfgEstWindowSlider" min="40" max="180" value="100" step="10">
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">Piyasa modeli CAPM OLS ($\alpha, \beta$) kalibrasyon penceresi.</span>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">Piyasa modeli CAPM OLS (&alpha;, &beta;) kalibrasyon penceresi.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label">
@@ -2120,7 +2176,7 @@
                                     <span id="cfgEventHalfVal" style="color:var(--color-emerald); font-weight: 700;">[-5, +5] Gün</span>
                                 </label>
                                 <input type="range" class="sim-slider" id="cfgEventHalfSlider" min="2" max="10" value="5" step="1">
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">Bilanço açıklanma günü ($t_0$) çevresindeki Kümülatif Anormal Getiri (CAR) aralığı.</span>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">Bilanço açıklanma günü (t<sub>0</sub>) çevresindeki Kümülatif Anormal Getiri (CAR) aralığı.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label"><span>Benchmark Piyasa Endeksi</span></label>
@@ -2158,7 +2214,7 @@
                                     <span id="cfgVifVal" style="color:#818cf8; font-weight: 700;">5.0</span>
                                 </label>
                                 <input type="range" class="sim-slider" id="cfgVifSlider" min="2.0" max="10.0" value="5.0" step="0.5">
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">$VIF > \text{Eşik}$ olan bağımsız değişkenler modelden elenir.</span>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">VIF &gt; Eşik olan bağımsız değişkenler modelden elenir.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label"><span>Anlamlılık Düzeyi (&alpha;)</span></label>
@@ -2216,12 +2272,12 @@
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
                             <div class="setting-item">
                                 <label class="setting-label"><span>FastAPI Backend URL</span></label>
-                                <input type="text" class="setting-input" id="cfgApiUrl" value="http://localhost:8080">
+                                <input type="text" class="setting-input" id="cfgApiUrl" value="http://localhost:8000">
                                 <span style="font-size: 0.72rem; color: var(--text-muted);">Python kantitatif servis uç noktası.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label"><span>WebSocket Stream URI</span></label>
-                                <input type="text" class="setting-input" id="cfgWsUrl" value="ws://localhost:8080/stream/quantflux">
+                                <input type="text" class="setting-input" id="cfgWsUrl" value="ws://localhost:8000/stream/quantflux">
                                 <span style="font-size: 0.72rem; color: var(--text-muted);">Canlı BIST fiyat ve log veri akışı soketi.</span>
                             </div>
                             <div class="setting-item">
@@ -2245,6 +2301,19 @@
                 </div>
             </div>
 
+            <!-- Unified Site Footer -->
+            <footer class="portal-footer">
+                <div>
+                    <strong style="color:var(--text-primary);">QuantFlux v3.2</strong> · Web Programlama Vize Projesi (Bera Yolcu) · 2026
+                </div>
+                <nav class="portal-footer-links" aria-label="Alt Sayfa Bağlantıları">
+                    <a href="index.html" style="color:var(--color-cyan);">01. Anasayfa</a>
+                    <a href="piyasalar.html">02. Piyasalar</a>
+                    <a href="akademi.html">03. Medya &amp; Akademi</a>
+                    <a href="iletisim.html">04. İletişim &amp; Form</a>
+                </nav>
+            </footer>
+
         </main>
     </div>
 
@@ -2260,7 +2329,7 @@
                     </div>
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <h3 style="font-size: 1.15rem; font-weight: 700; margin: 0; color: #ffffff;" id="reportModalTitle">QuantFlux Sinyal Raporu & Yatırımcı Karnesi</h3>
+                            <h3 class="report-emphasis-text" style="font-size: 1.15rem; font-weight: 700; margin: 0;" id="reportModalTitle">QuantFlux Sinyal Raporu & Yatırımcı Karnesi</h3>
                             <span class="badge badge-cyan" id="reportTickerBadge">THYAO</span>
                         </div>
                         <p style="font-size: 0.75rem; color: var(--text-muted); margin: 2px 0 0 0;" id="reportTimestamp">QuantFlux v3.2 Algorithmic Risk Engine • Otomatik Analiz</p>
@@ -2283,7 +2352,7 @@
                     </div>
                     <div style="text-align: right;">
                         <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">Referans Fiyat / Piyasa Değeri</span>
-                        <span id="reportPriceMeta" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); color: #ffffff;">₺314.50 • ₺434.0 Mrd</span>
+                        <span id="reportPriceMeta" class="report-emphasis-text" style="font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono);">₺314.50 • ₺434.0 Mrd</span>
                     </div>
                 </div>
 
@@ -2310,24 +2379,24 @@
                         </div>
                     </div>
 
-                    <!-- Card 2: LSTM Trend & Projeksiyon -->
+                    <!-- Card 2: Zaman Serisi Trend & Projeksiyon -->
                     <div class="scorecard-item">
                         <div class="scorecard-title">
                             <i data-lucide="line-chart" class="text-cyan" style="width: 16px;"></i>
-                            <span>2. LSTM Gelecek Trend Tahmini</span>
+                            <span>2. Zaman Serisi Trend Tahmini</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: baseline;">
                             <div>
-                                <span style="font-size: 0.7rem; color: var(--text-muted);">20-Gün Fiyat Projeksiyonu</span>
-                                <div class="scorecard-val text-cyan" id="reportLstmTargetVal">₺342.50 (+%8.9)</div>
+                                <span style="font-size: 0.7rem; color: var(--text-muted);">Fiyat Projeksiyonu</span>
+                                <div class="scorecard-val text-cyan" id="reportLstmTargetVal">--</div>
                             </div>
                             <div style="text-align: right;">
                                 <span style="font-size: 0.7rem; color: var(--text-muted);">Model Güveni</span>
-                                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;" id="reportLstmBandVal">%95 Güven Aralığı</div>
+                                <div class="report-emphasis-text" style="font-size: 0.95rem; font-weight: 700;" id="reportLstmBandVal">%95 Güven Aralığı</div>
                             </div>
                         </div>
                         <div style="font-size: 0.75rem; color: var(--text-secondary); border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;" id="reportLstmDesc">
-                            PyTorch sequential LSTM modeli pozitif momentum ivmelenmesi tespit etti. Beklenen volatilite bandı [₺328 - ₺357].
+                            Holt-Winters Damped Trend &amp; ARIMA deterministik zaman serisi projeksiyonu hesaplanıyor.
                         </div>
                     </div>
 
@@ -2422,35 +2491,49 @@
                 <div class="ai-chat-profile">
                     <img src="https://ui-avatars.com/api/?name=Quant+Flux&background=09090b&color=10b981" alt="AI Avatar">
                     <div>
-                        <h4 style="font-size: 0.9rem; font-weight: 600;" data-i18n="ai_title">QuantFlux AI</h4>
-                        <span style="font-size: 0.7rem; color: var(--color-emerald);" data-i18n="ai_role">Finansal Stratejist & Kantitatif Copilot</span>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <h4 style="font-size: 0.9rem; font-weight: 600;" data-i18n="ai_title">QuantFlux AI</h4>
+                            <span id="ai-active-ticker-badge" class="ai-header-badge">THYAO · EvalOps</span>
+                            <span id="ai-engine-status-badge" class="ai-engine-pill quant" title="Aktif Copilot motor durumu">● KANTİTATİF MOTOR</span>
+                        </div>
+                        <span style="font-size: 0.7rem; color: var(--color-emerald);" data-i18n="ai_role">EvalOps Doğrulanmış Kantitatif Copilot</span>
                     </div>
                 </div>
-                <button id="ai-close-btn" class="icon-btn" style="width: 32px; height: 32px;"><i data-lucide="x"></i></button>
+                <div class="ai-header-controls">
+                    <button id="ai-export-chat-btn" class="icon-btn ai-hdr-btn" title="Sohbeti .md analist notu olarak indir"><i data-lucide="download" style="width: 14px; height: 14px;"></i></button>
+                    <button id="ai-expand-btn" class="icon-btn ai-hdr-btn" title="Analist panelini genişlet" aria-pressed="false"><span class="ai-expand-glyph" aria-hidden="true">⤢</span></button>
+                    <button id="ai-clear-history-btn" class="icon-btn ai-hdr-btn" title="Sohbet hafızasını temizle"><i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i></button>
+                    <button id="ai-close-btn" class="icon-btn ai-hdr-btn" title="Copilot penceresini kapat"><i data-lucide="x" style="width: 15px; height: 15px;"></i></button>
+                </div>
             </div>
             
-            <div class="ai-quick-actions">
-                <button class="ai-pill" data-i18n="ai_pill1">THYAO bilançosunu özetle</button>
-                <button class="ai-pill" data-i18n="ai_pill2">Duran Varlıkların aktifteki yeri nedir?</button>
-                <button class="ai-pill" data-i18n="ai_pill3">Satış ve kârlılık durumunu yorumla</button>
+            <div class="ai-quick-actions ai-quick-chips" id="ai-quick-actions">
+                <button class="ai-pill">THYAO Piotroski &amp; Risk özeti</button>
+                <button class="ai-pill">Dolar %30 artıp faiz 500 bps yükselirse THYAO ne olur?</button>
+                <button class="ai-pill">BIST 30 bankacılık hisselerini tara</button>
+                <button class="ai-pill">THYAO ile PGSUS'u karşılaştır</button>
             </div>
 
             <div id="ai-chat-stream" class="ai-chat-stream">
                 <div class="ai-message ai-system">
-                    Merhaba! Ben QuantFlux analitik motorunun yapay zeka asistanıyım. Yüklediğiniz finansal tablo ve bilanço verilerinin risk, volatilite ve projeksiyon dinamiklerini birlikte inceleyebiliriz.
+                    Merhaba! Ben QuantFlux EvalOps denetimli kantitatif copilotuyum. Aktif hissenin canlı bilanço, skorlama, stres testi ve ekonometrik metriklerini çok turlu sohbet hafızasıyla analiz edebilirim.
                 </div>
             </div>
 
             <div class="ai-chat-input-area">
-                <input type="text" id="ai-chat-input" placeholder="Kantitatif bir soru sorun..." data-i18n="ai_placeholder">
-                <button id="ai-chat-send"><i data-lucide="send"></i></button>
+                <input type="text" id="ai-chat-input" placeholder="Kantitatif bir soru sorun (örn. 'Dolar %30 artarsa THYAO ne olur?')..." data-i18n="ai_placeholder">
+                <button type="button" id="aiVoiceBtn" class="ai-voice-btn" title="Türkçe sesli komut (Mikrofon)" aria-label="Türkçe sesli komut" aria-pressed="false"><i data-lucide="mic" style="width: 17px; height: 17px;"></i></button>
+                <button id="ai-chat-send" title="Mesajı gönder"><i data-lucide="send"></i></button>
             </div>
         </div>
     </div>
 
     <script src="js/i18n.js"></script>
+    <script src="js/bist100_data.js"></script>
     <script src="js/data.js"></script>
     <script src="js/charts.js"></script>
+    <script src="js/copilot_ui.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/fx.js"></script>
 </body>
 </html>

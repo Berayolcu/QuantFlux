@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantFlux | BIST Piyasalar & Karşılaştırma Tabloları</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <link rel="stylesheet" href="css/fx.css">
+</head>
+<body data-theme="dark">
+
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i data-lucide="activity" class="text-cyan"></i>
+                    <span>QuantFlux</span>
+                </div>
+                <div style="font-size:0.65rem; color:var(--text-muted); margin-top:4px; margin-left:2px; letter-spacing:0.05em;">Algorithmic Risk Engine &amp; Big Data Stream (v3.2)</div>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Ana Site Menüsü">
+                <span class="nav-section-title">SİTE SAYFALARI (4 SAYFA)</span>
+
+                <a href="index.html" class="nav-item">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Anasayfa (Terminal)</span>
+                    <span class="page-num-pill">01</span>
+                </a>
+                <a href="piyasalar.html" class="nav-item active" aria-current="page">
+                    <i data-lucide="table-2"></i>
+                    <span>Piyasalar &amp; Tablolar</span>
+                    <span class="page-num-pill">02</span>
+                </a>
+                <a href="akademi.html" class="nav-item">
+                    <i data-lucide="play-circle"></i>
+                    <span>Medya &amp; Akademi</span>
+                    <span class="page-num-pill">03</span>
+                </a>
+                <a href="iletisim.html" class="nav-item">
+                    <i data-lucide="mail-check"></i>
+                    <span>Analiz Talebi &amp; İletişim</span>
+                    <span class="page-num-pill">04</span>
+                </a>
+
+                <span class="nav-section-title" style="margin-top: 16px;">BU SAYFADAKİ BÖLÜMLER</span>
+                <a href="#sec-comparison" class="nav-item">
+                    <i data-lucide="filter"></i>
+                    <span>BIST Karşılaştırma Tablosu</span>
+                </a>
+                <a href="#sec-matrix" class="nav-item">
+                    <i data-lucide="grid-3x3"></i>
+                    <span>Sektörel Risk Matrisi</span>
+                </a>
+                <a href="#sec-live-frame" class="nav-item">
+                    <i data-lucide="app-window"></i>
+                    <span>Canlı Piyasa Çerçevesi</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="preferences" style="display: flex; gap: 8px; margin-bottom: 12px;">
+                    <select id="themeSelector" class="dark-select" aria-label="Tema Seçici" style="flex: 1; font-size: 0.75rem; padding: 6px; border-radius: 4px;">
+                        <option value="dark" selected>Dark Mode</option>
+                        <option value="light">Light Mode</option>
+                        <option value="sepia">Sepia Mode</option>
+                    </select>
+                </div>
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=Bera+Yolcu&background=09090b&color=06b6d4" alt="Bera Yolcu">
+                    <div class="user-info">
+                        <span class="user-name">Bera Yolcu</span>
+                        <span class="user-role">Quantitative Analyst / DS</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Header with 4-Page Navigation -->
+            <header class="top-header">
+                <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
+                    <a href="index.html" class="portal-topnav-link"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
+                    <a href="piyasalar.html" class="portal-topnav-link active"><i data-lucide="table-2"></i> Piyasalar</a>
+                    <a href="akademi.html" class="portal-topnav-link"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
+                    <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
+                </nav>
+                <div class="header-actions">
+                    <span class="badge-live-green"><span class="pulse-dot"></span> BIST 30 / 100 Aktif</span>
+                    <a href="iletisim.html" class="btn btn-primary" style="text-decoration:none;">
+                        <i data-lucide="send"></i> Özel Analiz Talep Et
+                    </a>
+                </div>
+            </header>
+
+            <div class="dashboard-container">
+                <!-- Hero Banner with Local High-Res Image -->
+                <section class="portal-hero">
+                    <img src="media/bist-piyasalar.jpg" alt="Borsa İstanbul Piyasalar ve Kantitatif Veri Görseli">
+                    <div class="portal-hero-overlay">
+                        <div>
+                            <span class="badge-live-cyan" style="margin-bottom:10px;">SAYFA 2 / 4 · BIST-100 CANLI TARAYICI &amp; TABLOLAR</span>
+                            <h1>BIST-100 Canlı Piyasalar &amp; Kantitatif Tarayıcı</h1>
+                            <p>Borsa İstanbul BIST-100 evrenindeki 100 şirketin canlı fiyatlarını, günlük değişimlerini, sektör dağılımını ve bilanço analiz hazırlık durumunu filtreleyin; tek tıkla ana terminalde derin kantitatif analize geçin.</p>
+                        </div>
+                        <div style="display:flex; gap:10px;">
+                            <a href="index.html" class="btn btn-secondary" style="text-decoration:none;">Terminale Dön</a>
+                            <a href="akademi.html" class="btn btn-primary" style="text-decoration:none;">Medya &amp; Akademi</a>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- KPI Summary Row (Live Computed from BIST-100 Universe) -->
+                <section class="kpi-grid" aria-label="BIST-100 Özet İstatistikleri">
+                    <div class="kpi-card glass">
+                        <div class="kpi-header">
+                            <div class="kpi-icon bg-cyan-dim"><i data-lucide="building-2" class="text-cyan"></i></div>
+                            <span class="trend neutral" id="kpiTotalSourceBadge">BIST-100</span>
+                        </div>
+                        <div class="kpi-body">
+                            <span class="kpi-label">Toplam Şirket</span>
+                            <h3 class="kpi-value" id="kpiTotalCompanies">100</h3>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-header">
+                            <div class="kpi-icon bg-indigo-dim"><i data-lucide="award" class="text-indigo"></i></div>
+                            <span class="trend neutral" id="kpiBist30ShareBadge">Ana Endeks</span>
+                        </div>
+                        <div class="kpi-body">
+                            <span class="kpi-label">BIST 30 Üyesi</span>
+                            <h3 class="kpi-value text-cyan" id="kpiBist30Count">30</h3>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-header">
+                            <div class="kpi-icon bg-emerald-dim"><i data-lucide="trending-up" class="text-emerald"></i></div>
+                            <span class="trend neutral" id="kpiBreadthBadge">Günlük Akış</span>
+                        </div>
+                        <div class="kpi-body">
+                            <span class="kpi-label">Yükselen / Düşen</span>
+                            <h3 class="kpi-value" id="kpiAdvDecCount">-- / --</h3>
+                        </div>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-header">
+                            <div class="kpi-icon bg-amber-dim"><i data-lucide="shield-check" class="text-amber"></i></div>
+                            <span class="trend positive" id="kpiReadyBadge">Bilanço + Risk</span>
+                        </div>
+                        <div class="kpi-body">
+                            <span class="kpi-label">Tam Analizi Hazır</span>
+                            <h3 class="kpi-value text-emerald" id="kpiReadyCount">-- / 100</h3>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Table 1: Interactive Sortable & Filterable BIST-100 Screener -->
+                <section id="sec-comparison" class="table-card glass">
+                    <div class="card-header bist100-header">
+                        <div class="bist100-title-row">
+                            <div>
+                                <h2>BIST-100 Canlı Şirket Tarayıcısı</h2>
+                                <p class="bist100-subtitle">Kod veya şirket adına göre anlık filtreleyin, sütun başlıklarına tıklayarak sıralayın ve herhangi bir hisseyi doğrudan terminalde analiz edin.</p>
+                            </div>
+                            <div class="bist100-sync-wrap">
+                                <span id="bist100LastUpdated" class="bist100-updated-meta">Kaynak: Yükleniyor...</span>
+                                <button type="button" id="syncBist100QuotesBtn" class="btn btn-primary bist100-sync-btn">
+                                    <i data-lucide="refresh-cw" class="bist-sync-icon"></i>
+                                    <span class="bist-sync-label">BIST-100 Fiyatlarını Canlı Güncelle</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bist100-toolbar" role="region" aria-label="BIST-100 Filtreleme Araç Çubuğu">
+                            <div class="bist100-search-group">
+                                <div class="bist100-search-wrap">
+                                    <i data-lucide="search" class="bist100-search-icon"></i>
+                                    <input type="text" id="marketSearchInput" class="form-control bist100-search-input" placeholder="Kod veya şirket adı ara (örn: THYAO, Tüpraş, Şişecam)..." aria-label="Hisse kodu veya şirket adı ara">
+                                </div>
+                                <select id="marketSectorFilter" class="dark-select bist100-sector-select" aria-label="Sektör Filtresi">
+                                    <option value="ALL">Tüm Sektörler</option>
+                                </select>
+                            </div>
+
+                            <div class="bist100-quick-pills" role="group" aria-label="Hızlı Filtreler">
+                                <button type="button" class="bist-pill active" data-quick-filter="ALL" id="pillFilterAll">Tümü (100)</button>
+                                <button type="button" class="bist-pill" data-quick-filter="BIST30" id="pillFilterBist30">BIST 30 (30)</button>
+                                <button type="button" class="bist-pill" data-quick-filter="FULL_DATA" id="pillFilterReady">Analizi Hazır</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive bist100-table-scroll">
+                        <table class="data-table bist100-table">
+                            <caption>Tablo 1: BIST-100 kapsamındaki 100 şirketin son fiyatları, günlük yüzde değişimleri, analiz hazırlık durumları ve hızlı terminal geçiş bağlantıları.</caption>
+                            <thead>
+                                <tr>
+                                    <th class="sortable-th" data-sort="ticker">Kod <span class="sort-indicator">⇅</span></th>
+                                    <th class="sortable-th" data-sort="name">Şirket Adı <span class="sort-indicator">⇅</span></th>
+                                    <th class="sortable-th" data-sort="sector">Sektör <span class="sort-indicator">⇅</span></th>
+                                    <th class="sortable-th text-right" data-sort="price">Son Fiyat (₺) <span class="sort-indicator">⇅</span></th>
+                                    <th class="sortable-th text-right" data-sort="daily_change_pct">Günlük Değişim <span class="sort-indicator">⇅</span></th>
+                                    <th class="sortable-th" data-sort="has_full_data">Analiz Durumu <span class="sort-indicator">⇅</span></th>
+                                    <th class="text-right">Terminal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bistComparisonBody">
+                                <!-- JavaScript (portal.js) tarafından 100 BIST şirketiyle dinamik doldurulur -->
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" id="tfootCount">100 Şirket Listelendi — Filtre Ortalamaları:</td>
+                                    <td class="text-right" id="tfootAvgPrice">--</td>
+                                    <td class="text-right" id="tfootAvgChange">--</td>
+                                    <td id="tfootReadySummary">--</td>
+                                    <td class="text-right"><span class="badge-live-cyan" id="tfootSourceBadge">BIST-100</span></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Table 2: Grouped Colspan / Rowspan Sector Matrix Table -->
+                <section id="sec-matrix" class="table-card glass">
+                    <div class="card-header">
+                        <h2>Sektörel Risk, Volatilite ve Çarpan Matrisi (Birleştirilmiş Hücreli Tablo)</h2>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <caption>Tablo 2: Sektör gruplarına göre ortalama değerleme çarpanları ve stres testi dayanıklılık sınıfları.</caption>
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Sektör Grubu</th>
+                                    <th rowspan="2">Örnek Hisseler</th>
+                                    <th colspan="2" style="text-align:center; border-bottom:1px solid var(--border-light);">Değerleme Ortalaması</th>
+                                    <th colspan="2" style="text-align:center; border-bottom:1px solid var(--border-light);">Risk &amp; Dayanıklılık</th>
+                                </tr>
+                                <tr>
+                                    <th>Ort. F/K</th>
+                                    <th>Ort. ROE</th>
+                                    <th>Yıllık Beta (β)</th>
+                                    <th>Stres Testi Notu</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td rowspan="2" style="font-weight:700; color:var(--color-cyan);">Ulaştırma &amp; Holding</td>
+                                    <td>THYAO, PGSUS (Havacılık)</td>
+                                    <td style="font-family:monospace;">4.48x</td>
+                                    <td style="font-family:monospace; color:var(--color-emerald);">%27.3</td>
+                                    <td style="font-family:monospace;">1.14</td>
+                                    <td><span class="badge-signal signal-buy">A+ (Döviz Gelirli)</span></td>
+                                </tr>
+                                <tr>
+                                    <td>KCHOL, AGHOL (Holding)</td>
+                                    <td style="font-family:monospace;">5.53x</td>
+                                    <td style="font-family:monospace; color:var(--color-emerald);">%23.2</td>
+                                    <td style="font-family:monospace;">1.02</td>
+                                    <td><span class="badge-signal signal-buy">A (Çeşitlendirilmiş)</span></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight:700; color:var(--color-indigo);">Savunma &amp; Enerji</td>
+                                    <td>ASELS, TUPRS</td>
+                                    <td style="font-family:monospace;">9.90x</td>
+                                    <td style="font-family:monospace; color:var(--color-emerald);">%26.1</td>
+                                    <td style="font-family:monospace;">0.96</td>
+                                    <td><span class="badge-signal signal-buy">A+ (Yüksek Nakit)</span></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight:700; color:var(--color-amber);">İmalat &amp; Sanayi</td>
+                                    <td>BERA, SISE</td>
+                                    <td style="font-family:monospace;">7.88x</td>
+                                    <td style="font-family:monospace; color:var(--color-cyan);">%15.3</td>
+                                    <td style="font-family:monospace;">1.08</td>
+                                    <td><span class="badge-signal signal-hold">B+ (Dengeli)</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Embedded Iframe Section (Çerçeve) -->
+                <section id="sec-live-frame" class="iframe-wrapper glass">
+                    <div class="iframe-toolbar">
+                        <div>
+                            <h2 style="font-size:1.15rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="app-window" class="text-cyan" style="width:20px;"></i>
+                                Gömülü Piyasa &amp; Takvim Çerçevesi (&lt;iframe&gt;)
+                            </h2>
+                            <p style="font-size:0.82rem; color:var(--text-secondary); margin-top:4px;">
+                                Aşağıdaki düğmelerle çerçeve (iframe) içeriğini Canlı BIST Akışı ve Ekonomik Takvim arasında dinamik olarak değiştirebilirsiniz.
+                            </p>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="chapter-btn active" data-frame-src="frames/bist-ozet.html">Canlı BIST &amp; KAP Özeti</button>
+                            <button type="button" class="chapter-btn" data-frame-src="frames/ekonomik-takvim.html">Ekonomik &amp; Bilanço Takvimi</button>
+                        </div>
+                    </div>
+
+                    <iframe
+                        id="marketLiveIframe"
+                        class="portal-iframe"
+                        src="frames/bist-ozet.html"
+                        title="BIST Canlı Piyasa Özeti ve Ekonomik Takvim Çerçevesi"
+                        loading="lazy">
+                    </iframe>
+                </section>
+            </div>
+
+            <!-- Unified Site Footer -->
+            <footer class="portal-footer">
+                <div>
+                    <strong style="color:var(--text-primary);">QuantFlux v3.2</strong> · Web Programlama Vize Projesi (Bera Yolcu) · 2026
+                </div>
+                <nav class="portal-footer-links" aria-label="Alt Sayfa Bağlantıları">
+                    <a href="index.html">01. Anasayfa</a>
+                    <a href="piyasalar.html" style="color:var(--color-cyan);">02. Piyasalar</a>
+                    <a href="akademi.html">03. Medya &amp; Akademi</a>
+                    <a href="iletisim.html">04. İletişim &amp; Form</a>
+                </nav>
+            </footer>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <script src="js/bist100_data.js"></script>
+    <script src="js/portal.js"></script>
+    <script src="js/fx.js"></script>
+</body>
+</html>

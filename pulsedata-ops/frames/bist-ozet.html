@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BIST Canlı Piyasa Özeti Çerçevesi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0b0e14;
+            color: #f4f4f5;
+            padding: 16px;
+            font-size: 13px;
+        }
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding-bottom: 10px; margin-bottom: 14px;
+        }
+        .badge {
+            background: rgba(16,185,129,0.16); color: #10b981;
+            border: 1px solid rgba(16,185,129,0.35);
+            padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+        }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .card {
+            background: #141821; border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px; padding: 12px;
+        }
+        .card-label { color: #a1a1aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+        .card-val { font-size: 18px; font-weight: 700; margin-top: 4px; font-family: monospace; }
+        .up { color: #10b981; }
+        .cyan { color: #06b6d4; }
+        .down { color: #f43f5e; }
+        .feed { display: flex; flex-direction: column; gap: 8px; }
+        .feed-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255,255,255,0.03); border-left: 3px solid #06b6d4;
+            padding: 8px 12px; border-radius: 4px;
+        }
+        .feed-time { color: #71717a; font-family: monospace; font-size: 11px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <strong style="font-size:15px; color:#06b6d4;">BIST 30 / BIST 100 Canlı Piyasa Çerçevesi</strong>
+            <div style="color:#a1a1aa; font-size:11px; margin-top:2px;">IFRAME Gömülü Veri Akışı — Point-in-Time KAP Entegrasyonu</div>
+        </div>
+        <span class="badge">● CANLI AKIŞ</span>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-label">BIST 100 (XU100)</div>
+            <div class="card-val up" id="xu100">10.482,40</div>
+            <div style="font-size:11px; color:#10b981;">+%1.42 · Hacim: ₺94.2 Mrd</div>
+        </div>
+        <div class="card">
+            <div class="card-label">BIST 30 (XU030)</div>
+            <div class="card-val cyan" id="xu030">11.615,85</div>
+            <div style="font-size:11px; color:#06b6d4;">+%1.68 · Beta: 1.04</div>
+        </div>
+        <div class="card">
+            <div class="card-label">USD / TRY</div>
+            <div class="card-val" id="usdtry">34,8520</div>
+            <div style="font-size:11px; color:#a1a1aa;">+%0.18 · Volatilite: Düşük</div>
+        </div>
+        <div class="card">
+            <div class="card-label">QuantFlux Risk Endeksi</div>
+            <div class="card-val up">24.6 / 100</div>
+            <div style="font-size:11px; color:#10b981;">Güvenli Bölge (Düşük Risk)</div>
+        </div>
+    </div>
+
+    <div style="font-weight:600; margin-bottom:8px; color:#e4e4e7;">Son KAP & Algoritmik Sinyal Bildirimleri</div>
+    <div class="feed">
+        <div class="feed-item">
+            <div><strong style="color:#06b6d4;">THYAO</strong> — Çeyreklik yolcu doluluk oranı %83.4 olarak açıklandı. Piotroski sinyali pozitif.</div>
+            <span class="feed-time">14:22:10</span>
+        </div>
+        <div class="feed-item" style="border-left-color:#10b981;">
+            <div><strong style="color:#10b981;">PGSUS</strong> — FAVÖK marjı sektör ortalamasının +4.2 puan üzerinde gerçekleşti.</div>
+            <span class="feed-time">13:48:05</span>
+        </div>
+        <div class="feed-item" style="border-left-color:#6366f1;">
+            <div><strong style="color:#818cf8;">KCHOL</strong> — Solo nakit pozisyonu ve Altman Z''-Score güvenli bölgede (3.62).</div>
+            <span class="feed-time">12:15:40</span>
+        </div>
+        <div class="feed-item" style="border-left-color:#f59e0b;">
+            <div><strong style="color:#f59e0b;">BERA</strong> — Çeşitlendirilmiş sanayi kolunda ihracat payı %41 seviyesine yükseldi.</div>
+            <span class="feed-time">11:05:19</span>
+        </div>
+    </div>
+</body>
+</html>

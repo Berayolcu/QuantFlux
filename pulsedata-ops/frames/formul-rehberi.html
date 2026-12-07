@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kantitatif Ekonometri Formül Rehberi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0b0e14;
+            color: #f4f4f5;
+            padding: 16px;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+        .formula-box {
+            background: #141821;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-left: 3px solid #06b6d4;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+        .formula-box h4 { color: #06b6d4; margin-bottom: 4px; font-size: 14px; }
+        .math {
+            font-family: 'Courier New', monospace;
+            background: rgba(0,0,0,0.35);
+            padding: 6px 10px;
+            border-radius: 6px;
+            color: #10b981;
+            margin: 6px 0;
+            font-size: 12.5px;
+        }
+        p { color: #a1a1aa; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="formula-box">
+        <h4>1. Piotroski F-Score (0 – 9 Puan)</h4>
+        <div class="math">F = (ROA&gt;0) + (CFO&gt;0) + (ΔROA&gt;0) + (CFO&gt;NI) + (ΔLev&lt;0) + (ΔCR&gt;0) + (NoDil) + (ΔGM&gt;0) + (ΔAT&gt;0)</div>
+        <p>Kârlılık (4), kaldıraç/likidite (3) ve operasyonel verimlilik (2) olmak üzere 9 ikili kriterle bilanço kalitesini ölçer.</p>
+    </div>
+    <div class="formula-box" style="border-left-color:#10b981;">
+        <h4>2. Altman Z''-Score (Gelişmekte Olan Piyasalar — Sabitsiz Standart Z'')</h4>
+        <div class="math">Z'' = 6.56·X₁ + 3.26·X₂ + 6.72·X₃ + 1.05·X₄</div>
+        <p>Z'' ≥ 2.60: Güvenli Bölge | 1.10 ≤ Z'' &lt; 2.60: Gri Bölge | Z'' &lt; 1.10: Yüksek İflas / Temerrüt Riski. (EMS +3.25 sabiti uygulanmaz; eşikler standart Z'' ölçeğindedir.)</p>
+    </div>
+    <div class="formula-box" style="border-left-color:#6366f1;">
+        <h4>3. Bilanço Olay Çalışması (Event Study — CAR)</h4>
+        <div class="math">ARᵢ,ₜ = Rᵢ,ₜ − (αᵢ + βᵢ · Rₘ,ₜ) &nbsp;&nbsp;|&nbsp;&nbsp; CAR(−5, +5) = Σ ARᵢ,ₜ</div>
+        <p>[-120, -21] gün CAPM OLS piyasa modeline göre bilanço ilan günü (t₀) çevresindeki kümülatif anormal getiriyi hesaplar.</p>
+    </div>
+    <div class="formula-box" style="border-left-color:#f59e0b;">
+        <h4>4. Parametrik Riske Maruz Değer (VaR %99)</h4>
+        <div class="math">VaR(α) = Portföy Değeri × (μ − z_α · σ · √t)</div>
+        <p>Belirli bir güven aralığında (%95 / %99) ve elde tutma süresinde portföyün maruz kalabileceği maksimum beklenen kaybı verir.</p>
+    </div>
+</body>
+</html>

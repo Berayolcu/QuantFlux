@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantFlux Konum & İletişim Çerçevesi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0b0e14;
+            color: #f4f4f5;
+            padding: 16px;
+            font-size: 13px;
+        }
+        .map-box {
+            background: radial-gradient(circle at 60% 45%, rgba(6,182,212,0.18), rgba(9,9,11,0.95));
+            border: 1px solid rgba(6,182,212,0.3);
+            border-radius: 10px;
+            padding: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+        .pin {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(16,185,129,0.18); border: 1px solid #10b981;
+            color: #10b981; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 12px;
+        }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+        .info-card {
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px; padding: 10px 12px;
+        }
+        .lbl { font-size: 11px; color: #a1a1aa; text-transform: uppercase; }
+        .val { font-size: 13px; font-weight: 600; margin-top: 2px; color: #f4f4f5; }
+    </style>
+</head>
+<body>
+    <div class="map-box">
+        <span class="pin">📍 İstanbul Finans Merkezi · Ümraniye / İstanbul</span>
+        <svg viewBox="0 0 600 150" style="width:100%; height:130px; margin-top:12px; display:block;">
+            <defs>
+                <pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse">
+                    <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+                </pattern>
+            </defs>
+            <rect width="600" height="150" fill="url(#g)" rx="8"/>
+            <path d="M 20 115 Q 150 40, 300 75 T 580 45" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="6 4"/>
+            <path d="M 100 140 L 300 75 L 470 130" fill="none" stroke="rgba(99,102,241,0.5)" stroke-width="2"/>
+            <circle cx="300" cy="75" r="18" fill="rgba(6,182,212,0.2)"/>
+            <circle cx="300" cy="75" r="7" fill="#06b6d4"/>
+            <text x="316" y="79" fill="#f4f4f5" font-size="12" font-weight="bold">QuantFlux Araştırma Laboratuvarı</text>
+            <text x="316" y="95" fill="#a1a1aa" font-size="10">41.0082° N, 29.1078° E</text>
+        </svg>
+        <div class="info-grid">
+            <div class="info-card">
+                <div class="lbl">E-Posta & Akademik İletişim</div>
+                <div class="val">quantflux@berayolcu.edu.tr</div>
+            </div>
+            <div class="info-card">
+                <div class="lbl">Piyasa & Destek Saatleri</div>
+                <div class="val">Hafta İçi 09:00 – 18:30 (TRT)</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useState, useEffect, useRef } from "react";
 import {
   Terminal,
@@ -24,23 +22,38 @@ interface ChatMessage {
 }
 
 export default function QuantCopilotWidget({
-  ticker = "THYAO",
-  companyName = "Türk Hava Yolları A.O.",
-  price = 314.50,
+  ticker = "PORTFÖY",
+  companyName = "Aktif BIST Şirketi",
+  price = 100.0,
   onOpenSignalReport
 }: QuantCopilotWidgetProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [inputVal, setInputVal] = useState<string>("");
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "init",
-      sender: "copilot",
-      text: `Merhaba! Ben QuantFlux kantitatif fintech copilotuyum. Şu anda terminalde aktif olan ${companyName} (${ticker}) şirketinin bilanço, kâr marjı, event study anormal getirisi ve kur şoku duyarlılığını analiz edebilirim.`,
-      timestamp: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
-    }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState<boolean>(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Senkronizasyon: Ticker veya Şirket Adı değiştiğinde karşılama mesajını ve bağlamı güncelle
+  useEffect(() => {
+    setMessages([
+      {
+        id: `init-${ticker}-${Date.now()}`,
+        sender: "copilot",
+        text: `Merhaba! Ben QuantFlux kantitatif fintech copilotuyum. Şu anda terminalde aktif olan ${companyName} (${ticker}) şirketinin bilanço, kâr marjı, event study anormal getirisi ve kur şoku duyarlılığını analiz edebilirim.`,
+        timestamp: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })
+      }
+    ]);
+  }, [ticker, companyName]);
+
+  // Temizleme: Component unmount olduğunda bekleyen zamanlayıcıyı sonlandır
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   const quickPills = [
     `${ticker} son çeyrek kâr marjındaki değişimin sebebi ne?`,
@@ -68,8 +81,12 @@ export default function QuantCopilotWidget({
     if (!textToSend) setInputVal("");
     setIsTyping(true);
 
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
+
     // AI Response Generation
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       const replyText = generateReply(text);
       const botMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
@@ -94,7 +111,7 @@ export default function QuantCopilotWidget({
     }
 
     if (q.includes("piotroski") || q.includes("altman") || q.includes("iflas") || q.includes("temerrüt") || q.includes("sağlık")) {
-      return `${ticker} bilanço kalite karnesi: Piotroski F-Score ve Altman Z''-Score modelleri şirketin kârlılık, likidite ve operasyonel verimlilik kriterlerini çeyreklik bazda takip etmektedir. Temerrüt riski güvenli bölge sınırları içerisindedir.`;
+      return `${ticker} bilanço kalite karnesi: Piotroski F-Score ve Altman Z"-Score modelleri şirketin kârlılık, likidite ve operasyonel verimlilik kriterlerini çeyreklik bazda takip etmektedir. Temerrüt riski güvenli bölge sınırları içerisindedir.`;
     }
 
     if (q.includes("sürpriz") || q.includes("event") || q.includes("sue") || q.includes("car") || q.includes("reaksiyon")) {
@@ -118,7 +135,9 @@ export default function QuantCopilotWidget({
       {/* Floating Launcher Button */}
       {!isOpen && (
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
+          aria-label="QuantFlux Copilot Aç"
           className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900 border border-emerald-500/40 text-slate-100 shadow-xl shadow-emerald-950/40 hover:border-emerald-400 hover:shadow-emerald-500/20 transition-all duration-300"
         >
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -147,7 +166,9 @@ export default function QuantCopilotWidget({
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
+              aria-label="Kapat"
               className="p-1 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
             >
               <X className="h-4 w-4" />
@@ -159,6 +180,7 @@ export default function QuantCopilotWidget({
             {quickPills.map((pill, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handleSend(pill)}
                 className="text-[10px] px-2.5 py-1 rounded-full bg-slate-800/60 hover:bg-slate-700/80 border border-slate-700/60 text-slate-300 hover:text-emerald-300 transition text-left"
               >
@@ -225,7 +247,9 @@ export default function QuantCopilotWidget({
               className="flex-1 bg-slate-950/60 border border-slate-700/80 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-400 font-sans"
             />
             <button
+              type="button"
               onClick={() => handleSend()}
+              aria-label="Mesaj Gönder"
               className="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold transition"
             >
               <Send className="h-4 w-4" />

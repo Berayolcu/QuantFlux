@@ -13,6 +13,8 @@ Provides Scatter Plot and Radar Chart representations for peer comparison and ri
 from typing import List, Dict, Any, Optional, Tuple
 import math
 
+from backend.company_data import COMPANY_META
+
 # Try importing scikit-learn; provide resilient pure-Python fallback if unavailable
 try:
     from sklearn.preprocessing import RobustScaler as SklearnRobustScaler
@@ -43,11 +45,11 @@ BIST_UNIVERSE: List[Dict[str, Any]] = [
     },
     {
         "ticker": "PGSUS",
-        "name": "Pegasus Hava Taşımacılığı A.Ş.",
-        "sector": "Havacılık / Ulaştırma",
-        "bist": "BIST 30",
-        "market_cap": 252.0,
-        "price": 246.00,
+        "name": COMPANY_META["PGSUS"]["name"],
+        "sector": COMPANY_META["PGSUS"]["sector"],
+        "bist": COMPANY_META["PGSUS"]["bist"],
+        "market_cap": round((COMPANY_META["PGSUS"]["price"] * COMPANY_META["PGSUS"]["shares"]) / 1e9, 1),
+        "price": COMPANY_META["PGSUS"]["price"],
         "roe": 28.4,
         "revenue_growth": 52.1,
         "debt_to_equity": 1.85,
@@ -71,11 +73,11 @@ BIST_UNIVERSE: List[Dict[str, Any]] = [
     # Holding / Yatırım
     {
         "ticker": "KCHOL",
-        "name": "Koç Holding A.Ş.",
-        "sector": "Holding / Yatırım",
-        "bist": "BIST 30",
-        "market_cap": 492.0,
-        "price": 194.00,
+        "name": COMPANY_META["KCHOL"]["name"],
+        "sector": COMPANY_META["KCHOL"]["sector"],
+        "bist": COMPANY_META["KCHOL"]["bist"],
+        "market_cap": round((COMPANY_META["KCHOL"]["price"] * COMPANY_META["KCHOL"]["shares"]) / 1e9, 1),
+        "price": COMPANY_META["KCHOL"]["price"],
         "roe": 19.5,
         "revenue_growth": 36.2,
         "debt_to_equity": 0.72,
@@ -97,11 +99,11 @@ BIST_UNIVERSE: List[Dict[str, Any]] = [
     },
     {
         "ticker": "AGHOL",
-        "name": "AG Anadolu Grubu Holding A.Ş.",
-        "sector": "Holding / İçecek & Perakende",
-        "bist": "BIST 30",
-        "market_cap": 84.5,
-        "price": 348.00,
+        "name": COMPANY_META["AGHOL"]["name"],
+        "sector": COMPANY_META["AGHOL"]["sector"],
+        "bist": COMPANY_META["AGHOL"]["bist"],
+        "market_cap": round((COMPANY_META["AGHOL"]["price"] * COMPANY_META["AGHOL"]["shares"]) / 1e9, 1),
+        "price": COMPANY_META["AGHOL"]["price"],
         "roe": 22.4,
         "revenue_growth": 38.9,
         "debt_to_equity": 1.15,
@@ -545,7 +547,200 @@ class FinancialClusterEngine:
         return enriched_companies
 
     @classmethod
-    def get_sector_map_and_peers(cls, selected_ticker: str = "THYAO") -> Dict[str, Any]:
+    def _derive_company_metrics_from_statements(
+        cls,
+        ticker: str,
+        statements: List[Dict[str, Any]],
+        price: float,
+        shares: float,
+        name: str,
+        sector: str,
+        bist: str,
+        existing_template: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Computes real annualized clustering feature ratios from financial statements."""
+        from backend.ratios import FinancialRatiosEngine, annualize_flow_item, calculate_yoy_change
+
+        analysis = FinancialRatiosEngine.compute_valuation_multiples(
+            price=price,
+            shares=shares,
+            statements=statements,
+        )
+        mult = analysis.get("multiples", {})
+        latest = statements[0]
+
+        ca = float(latest.get("donen_varliklar", latest.get("currentAssets", 0.0)) or 0.0)
+        stl = float(latest.get("kisa_vadeli_yuk", latest.get("shortTermLiab", 0.0)) or 0.0)
+        ltl = float(latest.get("uzun_vadeli_yuk", latest.get("longTermLiab", 0.0)) or 0.0)
+        eq = float(latest.get("ozkaynaklar", latest.get("equity", 0.0)) or 0.0)
+        total_debt = stl + ltl
+
+        debt_to_equity = round(total_debt / eq, 2) if eq > 0 else (
+            float(existing_template["debt_to_equity"]) if existing_template else 2.5
+        )
+        current_ratio = (
+            float(mult["current_ratio"])
+            if mult.get("current_ratio") is not None
+            else (round(ca / stl, 2) if stl > 0 else 0.0)
+        )
+        roe = (
+            float(mult["roe"])
+            if mult.get("roe") is not None
+            else (float(existing_template["roe"]) if existing_template else 0.0)
+        )
+        # For loss-making companies (pe is None), cap P/E at 35.0 in K-Means feature space while tracking real status
+        pe_real = mult.get("pe")
+        pe_for_cluster = float(pe_real) if (pe_real is not None and pe_real > 0) else 35.0
+
+        # Real annualized YoY revenue growth
+        rev_growth = 0.0
+        if len(statements) > 1:
+            rev_0, _, _ = annualize_flow_item(statements, 0, "net_satislar", "revenue")
+            rev_1, _, _ = annualize_flow_item(statements, 1, "net_satislar", "revenue")
+            yoy_rev = calculate_yoy_change(rev_0, rev_1)
+            if yoy_rev is not None:
+                rev_growth = float(yoy_rev)
+        elif existing_template:
+            rev_growth = float(existing_template["revenue_growth"])
+
+        mcap_mrd = round((float(price) * float(shares)) / 1e9, 1)
+
+        return {
+            "ticker": ticker,
+            "name": name,
+            "sector": sector,
+            "bist": bist,
+            "market_cap": mcap_mrd,
+            "price": round(float(price), 2),
+            "roe": round(roe, 1),
+            "revenue_growth": round(rev_growth, 1),
+            "debt_to_equity": round(debt_to_equity, 2),
+            "pe": round(pe_for_cluster, 2),
+            "pe_is_loss_capped": (pe_real is None),
+            "current_ratio": round(current_ratio, 2),
+            "data_source": "database_statements",
+        }
+
+    @classmethod
+    def build_live_universe(
+        cls,
+        selected_ticker: Optional[str] = None,
+        db: Optional[Any] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Merges curated BIST_UNIVERSE with live SQLite `financial_statements` & `price_bars`
+        plus any dynamically loaded ticker so ALL real/uploaded companies run through
+        RobustScaler + K-Means (k=4).
+        """
+        universe_map: Dict[str, Dict[str, Any]] = {c["ticker"]: dict(c) for c in BIST_UNIVERSE}
+
+        try:
+            from backend.database import SessionLocal
+            from backend.models import FinancialStatement, PriceBar
+            from backend.company_data import COMPANY_META, DYNAMIC_COMPANIES, get_company_data, get_company_meta
+
+            own_session = db is None
+            session = db if db is not None else SessionLocal()
+            try:
+                # 1. Enrich all tickers present in SQLite financial_statements
+                db_tickers = [
+                    str(row[0]).upper()
+                    for row in session.query(FinancialStatement.ticker).distinct().all()
+                    if row and row[0] and str(row[0]).upper() != "CUSTOM"
+                ]
+                for t_up in db_tickers:
+                    rows = (
+                        session.query(FinancialStatement)
+                        .filter(FinancialStatement.ticker == t_up)
+                        .order_by(FinancialStatement.period_end_date.desc())
+                        .all()
+                    )
+                    if not rows:
+                        continue
+                    stmts = [
+                        {
+                            "period": r.period,
+                            "donen_varliklar": r.donen_varliklar,
+                            "duran_varliklar": r.duran_varliklar,
+                            "toplam_varliklar": r.toplam_varliklar,
+                            "kisa_vadeli_yuk": r.kisa_vadeli_yuk,
+                            "uzun_vadeli_yuk": r.uzun_vadeli_yuk,
+                            "ozkaynaklar": r.ozkaynaklar,
+                            "net_satislar": r.net_satislar,
+                            "favok": r.favok,
+                            "net_kar": r.net_kar,
+                        }
+                        for r in rows
+                    ]
+                    existing = universe_map.get(t_up)
+                    meta = get_company_meta(t_up, db=session)
+                    latest_bar = (
+                        session.query(PriceBar)
+                        .filter(PriceBar.ticker == t_up)
+                        .order_by(PriceBar.timestamp.desc())
+                        .first()
+                    )
+                    if latest_bar and (latest_bar.adj_close or latest_bar.close):
+                        px = float(latest_bar.adj_close if (latest_bar.adj_close and latest_bar.adj_close > 0) else latest_bar.close)
+                    else:
+                        px = float(meta.get("price") or (existing["price"] if existing else 100.0))
+                    shares = float(meta.get("shares") or (
+                        (existing["market_cap"] * 1e9 / existing["price"]) if (existing and existing.get("price")) else 1_000_000_000
+                    ))
+                    name = meta.get("name") if meta.get("data_source") == "yfinance_bist_live" else ((existing["name"] if existing else None) or meta.get("name") or f"{t_up} A.Ş.")
+                    sector = meta.get("sector") if meta.get("data_source") == "yfinance_bist_live" else ((existing["sector"] if existing else None) or meta.get("sector") or "BIST Genel")
+                    bist = (existing["bist"] if existing else None) or meta.get("bist") or "BIST 100"
+
+                    universe_map[t_up] = cls._derive_company_metrics_from_statements(
+                        ticker=t_up,
+                        statements=stmts,
+                        price=px,
+                        shares=shares,
+                        name=name,
+                        sector=sector,
+                        bist=bist,
+                        existing_template=existing,
+                    )
+
+                # 2. Ensure dynamically registered / selected ticker is also included before K-Means
+                extra_tickers = [k.upper() for k in DYNAMIC_COMPANIES.keys() if k.upper() != "CUSTOM"]
+                if selected_ticker:
+                    sel_up = selected_ticker.upper()
+                    if sel_up == "PEGASUS":
+                        sel_up = "PGSUS"
+                    if sel_up not in universe_map and sel_up not in extra_tickers:
+                        extra_tickers.append(sel_up)
+
+                for t_up in extra_tickers:
+                    if t_up in universe_map:
+                        continue
+                    c_data = get_company_data(t_up, db=session)
+                    stmts = c_data.get("statements") if c_data else None
+                    if not stmts:
+                        continue
+                    universe_map[t_up] = cls._derive_company_metrics_from_statements(
+                        ticker=t_up,
+                        statements=stmts,
+                        price=float(c_data.get("price", 100.0)),
+                        shares=float(c_data.get("shares", 1_000_000_000)),
+                        name=c_data.get("name", f"{t_up} A.Ş."),
+                        sector=c_data.get("sector", "BIST Genel"),
+                        bist=c_data.get("bist", "BIST 100"),
+                    )
+            finally:
+                if own_session:
+                    session.close()
+        except Exception:
+            pass
+
+        return list(universe_map.values())
+
+    @classmethod
+    def get_sector_map_and_peers(
+        cls,
+        selected_ticker: str = "THYAO",
+        db: Optional[Any] = None,
+    ) -> Dict[str, Any]:
         """
         Builds the complete dataset for frontend integration:
         - 4 Clusters summary
@@ -553,48 +748,17 @@ class FinancialClusterEngine:
         - Radar Chart format (5 axes normalized comparison: Selected vs Sector vs Cluster)
         - Peer group comparison table
         """
-        clustered_universe = cls.execute_clustering()
-
         selected_ticker_clean = selected_ticker.upper()
+        if selected_ticker_clean == "PEGASUS":
+            selected_ticker_clean = "PGSUS"
+
+        live_universe = cls.build_live_universe(selected_ticker=selected_ticker_clean, db=db)
+        clustered_universe = cls.execute_clustering(universe=live_universe)
+
         selected_company = next(
             (c for c in clustered_universe if c["ticker"] == selected_ticker_clean),
-            None
+            clustered_universe[0] if clustered_universe else None,
         )
-        if not selected_company:
-            try:
-                from backend.api_server import get_company_data
-                c_data = get_company_data(selected_ticker_clean)
-                st = c_data['statements'][0] if c_data and 'statements' in c_data and c_data['statements'] else {}
-                roe_val = float(st.get('roe', 20.0))
-                de_val = float(st.get('debtToEquity', 1.0))
-                mcap = float(c_data.get('price', 100.0)) * float(c_data.get('shares', 1000000000)) / 1e9
-                cid = 0 if roe_val > 25 else (1 if de_val < 1.0 else (2 if de_val > 2.0 else 3))
-                cluster_names = {
-                    0: ("Yüksek Kârlı / Güçlü Büyüme", "#10B981"),
-                    1: ("Kelepir Değer / Fırsat", "#00F2FE"),
-                    2: ("Aşırı Kaldıraçlı / Riskli", "#F43F5E"),
-                    3: ("Durgun / Defansif", "#F59E0B")
-                }
-                cname, ccol = cluster_names.get(cid, ("BIST Genel Kümesi", "#10B981"))
-                selected_company = {
-                    "ticker": selected_ticker_clean,
-                    "name": c_data.get('name', f"{selected_ticker_clean} A.Ş."),
-                    "sector": c_data.get('sector', "BIST Genel"),
-                    "bist": c_data.get('bist', "BIST 100"),
-                    "market_cap": round(mcap, 1),
-                    "price": float(c_data.get('price', 100.0)),
-                    "roe": roe_val,
-                    "revenue_growth": 25.0,
-                    "debt_to_equity": de_val,
-                    "pe": float(st.get('pe', 6.5)),
-                    "current_ratio": float(st.get('currentRatio', 1.2)),
-                    "cluster_id": cid,
-                    "cluster_name": cname,
-                    "cluster_color": ccol
-                }
-                clustered_universe.insert(0, selected_company)
-            except Exception:
-                selected_company = clustered_universe[0]
 
         sector = selected_company["sector"]
         sector_peers = [c for c in clustered_universe if c["sector"] == sector]

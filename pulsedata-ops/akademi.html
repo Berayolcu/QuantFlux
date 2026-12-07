@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantFlux | Medya &amp; Kantitatif Akademi (Video, Ses, Galeri)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <link rel="stylesheet" href="css/fx.css">
+</head>
+<body data-theme="dark">
+
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i data-lucide="activity" class="text-cyan"></i>
+                    <span>QuantFlux</span>
+                </div>
+                <div style="font-size:0.65rem; color:var(--text-muted); margin-top:4px; margin-left:2px; letter-spacing:0.05em;">Algorithmic Risk Engine &amp; Big Data Stream (v3.2)</div>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Ana Site Menüsü">
+                <span class="nav-section-title">SİTE SAYFALARI (4 SAYFA)</span>
+
+                <a href="index.html" class="nav-item">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Anasayfa (Terminal)</span>
+                    <span class="page-num-pill">01</span>
+                </a>
+                <a href="piyasalar.html" class="nav-item">
+                    <i data-lucide="table-2"></i>
+                    <span>Piyasalar &amp; Tablolar</span>
+                    <span class="page-num-pill">02</span>
+                </a>
+                <a href="akademi.html" class="nav-item active" aria-current="page">
+                    <i data-lucide="play-circle"></i>
+                    <span>Medya &amp; Akademi</span>
+                    <span class="page-num-pill">03</span>
+                </a>
+                <a href="iletisim.html" class="nav-item">
+                    <i data-lucide="mail-check"></i>
+                    <span>Analiz Talebi &amp; İletişim</span>
+                    <span class="page-num-pill">04</span>
+                </a>
+
+                <span class="nav-section-title" style="margin-top: 16px;">MEDYA BÖLÜMLERİ</span>
+                <a href="#sec-video" class="nav-item">
+                    <i data-lucide="film"></i>
+                    <span>Tanıtım Videosu (&lt;video&gt;)</span>
+                </a>
+                <a href="#sec-audio" class="nav-item">
+                    <i data-lucide="headphones"></i>
+                    <span>Sesli Bültenler (&lt;audio&gt;)</span>
+                </a>
+                <a href="#sec-gallery" class="nav-item">
+                    <i data-lucide="image"></i>
+                    <span>Görsel Galeri (&lt;img&gt;)</span>
+                </a>
+                <a href="#sec-formulas" class="nav-item">
+                    <i data-lucide="book-open"></i>
+                    <span>Formül Çerçevesi (&lt;iframe&gt;)</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="preferences" style="display: flex; gap: 8px; margin-bottom: 12px;">
+                    <select id="themeSelector" class="dark-select" aria-label="Tema Seçici" style="flex: 1; font-size: 0.75rem; padding: 6px; border-radius: 4px;">
+                        <option value="dark" selected>Dark Mode</option>
+                        <option value="light">Light Mode</option>
+                        <option value="sepia">Sepia Mode</option>
+                    </select>
+                </div>
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=Bera+Yolcu&background=09090b&color=06b6d4" alt="Bera Yolcu">
+                    <div class="user-info">
+                        <span class="user-name">Bera Yolcu</span>
+                        <span class="user-role">Quantitative Analyst / DS</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
+                    <a href="index.html" class="portal-topnav-link"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
+                    <a href="piyasalar.html" class="portal-topnav-link"><i data-lucide="table-2"></i> Piyasalar</a>
+                    <a href="akademi.html" class="portal-topnav-link active"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
+                    <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
+                </nav>
+                <div class="header-actions">
+                    <span class="badge-live-cyan"><i data-lucide="sparkles" style="width:13px;"></i> Multimedya Merkezi</span>
+                    <a href="index.html" class="btn btn-primary" style="text-decoration:none;">
+                        <i data-lucide="terminal"></i> Terminali Aç
+                    </a>
+                </div>
+            </header>
+
+            <div class="dashboard-container">
+                <!-- Hero Banner -->
+                <section class="portal-hero">
+                    <img src="media/kantitatif-akademi.jpg" alt="QuantFlux Kantitatif Akademi ve Multimedya Merkezi">
+                    <div class="portal-hero-overlay">
+                        <div>
+                            <span class="badge-live-cyan" style="margin-bottom:10px;">SAYFA 3 / 4 · VİDEO, SES, RESİM GALERİSİ &amp; ÇERÇEVE</span>
+                            <h1>Medya &amp; Kantitatif Finans Akademisi</h1>
+                            <p>QuantFlux platformunun tanıtım videosunu izleyin, piyasa bülteni ses kayıtlarını dinleyin, yüksek çözünürlüklü mimari görselleri ve gömülü ekonometri formül çerçevesini inceleyin.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Video + Audio Grid -->
+                <div class="media-grid-2">
+                    <!-- HTML5 Video Section -->
+                    <section id="sec-video" class="chart-card glass">
+                        <div class="chart-header" style="margin-bottom:14px;">
+                            <h2 style="display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="film" class="text-cyan" style="width:20px;"></i>
+                                QuantFlux Terminal Tanıtım Videosu (&lt;video&gt;)
+                            </h2>
+                            <p>1280×720 HD (H.264 MP4) — BIST kantitatif akışı, Piotroski &amp; Altman skorlama ve Event Study sunumu.</p>
+                        </div>
+
+                        <video
+                            id="quantPromoVideo"
+                            class="video-player-frame"
+                            controls
+                            preload="metadata"
+                            poster="media/hero-terminal.jpg">
+                            <source src="media/quantflux-tanitim.mp4" type="video/mp4">
+                            Tarayıcınız HTML5 video etiketini desteklemiyor.
+                        </video>
+
+                        <div class="video-controls-bar">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button type="button" class="chapter-btn active" data-seek="0">00:00 Giriş</button>
+                                <button type="button" class="chapter-btn" data-seek="4">00:04 Skorlama</button>
+                                <button type="button" class="chapter-btn" data-seek="8">00:08 Event Study</button>
+                                <button type="button" class="chapter-btn" data-seek="12">00:12 Stres Testi</button>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <label for="videoSpeedSelect" style="font-size:0.78rem; color:var(--text-secondary);">Hız:</label>
+                                <select id="videoSpeedSelect" class="dark-select" style="padding:4px 8px; font-size:0.78rem;">
+                                    <option value="0.75">0.75x</option>
+                                    <option value="1" selected>1.0x</option>
+                                    <option value="1.25">1.25x</option>
+                                    <option value="1.5">1.5x</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- HTML5 Audio Section -->
+                    <section id="sec-audio" class="glass audio-card">
+                        <div>
+                            <h2 style="font-size:1.1rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="headphones" class="text-emerald" style="width:20px;"></i>
+                                Sesli Piyasa Bülteni &amp; Sinyal Akustiği (&lt;audio&gt;)
+                            </h2>
+                            <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:4px;">
+                                Yerel yüksek kaliteli ses dosyaları tarayıcıda doğrudan oynatılabilir.
+                            </p>
+                        </div>
+
+                        <div class="score-panel">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <strong style="font-size:0.9rem; color:var(--color-cyan);">1. Günlük Kantitatif Piyasa Açılış Bülteni (M4A / WAV)</strong>
+                                <span class="badge-live-green">00:16</span>
+                            </div>
+                            <audio controls preload="metadata">
+                                <source src="media/piyasa-bulteni.m4a" type="audio/mp4">
+                                <source src="media/piyasa-bulteni.wav" type="audio/wav">
+                                Tarayıcınız HTML5 ses etiketini desteklemiyor.
+                            </audio>
+                            <div>
+                                <button type="button" id="toggleTranscriptBtn" class="chapter-btn">Bülten Metnini Gizle</button>
+                            </div>
+                            <div id="audioTranscriptBox" class="audio-transcript">
+                                <strong>Bülten Özeti:</strong> Borsa İstanbul 30 endeksinde havacılık ve holding hisseleri güçlü bilanço verileriyle öne çıkmaktadır. THYAO ve KCHOL, Piotroski F-Score ile Altman Z''-Score değerlendirmelerinde güvenli bölgede konumlanırken, çok faktörlü OLS modeli pozitif momentum sinyali üretmektedir.
+                            </div>
+                        </div>
+
+                        <div class="score-panel">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <strong style="font-size:0.9rem; color:var(--color-indigo);">2. Algoritmik Sinyal &amp; Risk Uyarı Tonu (WAV)</strong>
+                                <span class="badge-live-cyan">00:10</span>
+                            </div>
+                            <audio controls preload="metadata">
+                                <source src="media/risk-uyari-sinyali.wav" type="audio/wav">
+                                Tarayıcınız HTML5 ses etiketini desteklemiyor.
+                            </audio>
+                            <p style="font-size:0.78rem; color:var(--text-secondary);">
+                                Terminalde yüksek anomali veya pozitif bilanço sürprizi tespit edildiğinde çalınan referans bildirim ses dizisi.
+                            </p>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Image Gallery Section (Resim) -->
+                <section id="sec-gallery" class="glass" style="padding:24px;">
+                    <div style="margin-bottom:18px;">
+                        <h2 style="font-size:1.15rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                            <i data-lucide="image" class="text-cyan" style="width:20px;"></i>
+                            QuantFlux Görsel Galerisi (&lt;img&gt; &amp; &lt;figure&gt;)
+                        </h2>
+                        <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:4px;">Büyütmek için herhangi bir görsel kartına tıklayabilirsiniz.</p>
+                    </div>
+
+                    <div class="media-grid-3">
+                        <figure class="gallery-figure">
+                            <img src="media/hero-terminal.jpg" alt="QuantFlux Algoritmik Terminal Arayüzü">
+                            <figcaption>
+                                <strong>Algoritmik Terminal &amp; Yapay Zeka Ağı</strong>
+                                <span>Gerçek zamanlı mum grafikleri, sinyal akışı ve sinir ağı katmanları.</span>
+                            </figcaption>
+                        </figure>
+
+                        <figure class="gallery-figure">
+                            <img src="media/bist-piyasalar.jpg" alt="İstanbul Finans Merkezi ve BIST Piyasa Analizi">
+                            <figcaption>
+                                <strong>Borsa İstanbul &amp; Sektörel Görünüm</strong>
+                                <span>İstanbul finans ekosistemi, çoklu piyasa çarpanları ve trend göstergeleri.</span>
+                            </figcaption>
+                        </figure>
+
+                        <figure class="gallery-figure">
+                            <img src="media/kantitatif-akademi.jpg" alt="Kantitatif Ekonometri ve İstatistiksel Modelleme">
+                            <figcaption>
+                                <strong>Ekonometri &amp; İstatistik Laboratuvarı</strong>
+                                <span>Normal dağılım, K-Means kümeleme radarı ve panel regresyon görselleştirmesi.</span>
+                            </figcaption>
+                        </figure>
+                    </div>
+                </section>
+
+                <!-- Embedded Iframe Formula Guide (Çerçeve) -->
+                <section id="sec-formulas" class="iframe-wrapper glass">
+                    <div class="iframe-toolbar">
+                        <div>
+                            <h2 style="font-size:1.15rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="book-open" class="text-emerald" style="width:20px;"></i>
+                                Ekonometri &amp; Kantitatif Formül Rehberi Çerçevesi (&lt;iframe&gt;)
+                            </h2>
+                            <p style="font-size:0.82rem; color:var(--text-secondary); margin-top:4px;">
+                                Projede kullanılan akademik finansal modellerin matematiksel formülleri gömülü çerçeve içerisinde sunulmaktadır.
+                            </p>
+                        </div>
+                        <span class="badge-live-green">4 Temel Akademik Model</span>
+                    </div>
+
+                    <iframe
+                        class="portal-iframe"
+                        src="frames/formul-rehberi.html"
+                        title="Kantitatif Ekonometri Formül Rehberi Çerçevesi"
+                        loading="lazy">
+                    </iframe>
+                </section>
+            </div>
+
+            <!-- Unified Site Footer -->
+            <footer class="portal-footer">
+                <div>
+                    <strong style="color:var(--text-primary);">QuantFlux v3.2</strong> · Web Programlama Vize Projesi (Bera Yolcu) · 2026
+                </div>
+                <nav class="portal-footer-links" aria-label="Alt Sayfa Bağlantıları">
+                    <a href="index.html">01. Anasayfa</a>
+                    <a href="piyasalar.html">02. Piyasalar</a>
+                    <a href="akademi.html" style="color:var(--color-cyan);">03. Medya &amp; Akademi</a>
+                    <a href="iletisim.html">04. İletişim &amp; Form</a>
+                </nav>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Image Lightbox Modal -->
+    <div id="imageLightbox" class="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Görsel Önizleme">
+        <div class="lightbox-content">
+            <img id="lightboxImg" src="" alt="Büyük Görsel Önizleme">
+            <div class="lightbox-bar">
+                <strong id="lightboxTitle">Görsel Başlığı</strong>
+                <button type="button" id="lightboxClose" class="btn btn-secondary">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <script src="js/portal.js"></script>
+    <script src="js/fx.js"></script>
+</body>
+</html>

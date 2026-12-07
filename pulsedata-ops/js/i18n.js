@@ -12,8 +12,8 @@ const translations = {
         "kpi_equity": "Özkaynaklar (Equity)",
         "kpi_ebitda": "FAVÖK (EBITDA)",
         "kpi_assets": "Aktif Toplamı (Total Assets)",
-        "download_sample": "Örnek THYAO Bilanço Şablonu İndir (.csv)",
-        "upload_btn": "📂 Bilanço / Finansal Tablo Yükle (.xls, .csv)",
+        "download_sample": "Örnek Şablon (.csv)",
+        "upload_btn": "📂 Bilanço Yükle (.csv/.xls)",
         "ai_report_btn": "⚡ QuantFlux Sinyal Raporu",
         
         "sim_header": "Kârlılık & Şok Simülasyonu (What-If)",
@@ -52,7 +52,7 @@ const translations = {
         "kpi_r2": "R² (Açıklanan Varyans)",
         "kpi_df": "Dickey-Fuller Durağanlık",
         
-        "ts_chart": "Fiyat Yolu Tahmini & Güven Aralıkları (LSTM)",
+        "ts_chart": "Fiyat Yolu Tahmini & Güven Aralıkları (Statsmodels)",
         "fi_header": "Özellik Önem Derecesi (Feature Importance / Lag Table)",
         "fi_th1": "Özellik / Faktör",
         "fi_th2": "Etki Yönü",
@@ -153,7 +153,7 @@ const translations = {
         "ai_status": "Copilot Online",
         "ai_title": "QuantFlux AI",
         "ai_role": "Finansal Stratejist & Kantitatif Copilot",
-        "ai_pill1": "THYAO bilançosunu özetle",
+        "ai_pill1": "Aktif şirket bilançosunu özetle",
         "ai_pill2": "Duran Varlıkların aktifteki yeri nedir?",
         "ai_pill3": "Satış ve kârlılık durumunu yorumla",
         "ai_placeholder": "Kantitatif bir soru sorun..."
@@ -172,7 +172,7 @@ const translations = {
         "kpi_ebitda": "EBITDA",
         "kpi_assets": "Total Assets",
         "download_sample": "Download THYAO Balance Sheet Sample (.csv)",
-        "upload_btn": "📂 Upload Balance Sheet / Financials (.xls, .csv)",
+        "upload_btn": "📂 Upload Sheet (.csv/.xls)",
         "ai_report_btn": "⚡ QuantFlux Signal Report",
 
         "sim_header": "Profitability & Shock Simulation (What-If)",
@@ -211,7 +211,7 @@ const translations = {
         "kpi_r2": "R² (Explained Variance)",
         "kpi_df": "Dickey-Fuller Stationarity",
         
-        "ts_chart": "Price Path Forecast & Confidence Intervals (LSTM)",
+        "ts_chart": "Price Path Forecast & Confidence Intervals (Statsmodels)",
         "fi_header": "Feature Importance / Lag Table",
         "fi_th1": "Feature / Factor",
         "fi_th2": "Impact Direction",
@@ -312,7 +312,7 @@ const translations = {
         "ai_status": "Copilot Online",
         "ai_title": "QuantFlux AI",
         "ai_role": "Financial Strategist & Quant Copilot",
-        "ai_pill1": "Summarize THYAO balance sheet",
+        "ai_pill1": "Summarize active company balance sheet",
         "ai_pill2": "What is the share of Fixed Assets?",
         "ai_pill3": "Comment on sales and profitability",
         "ai_placeholder": "Ask a quantitative question..."

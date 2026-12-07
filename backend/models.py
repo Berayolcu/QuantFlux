@@ -8,9 +8,14 @@ from sqlalchemy import (
     Column, Integer, String, Float, DateTime, Date, Boolean, Text,
     Index, UniqueConstraint, func
 )
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 import json
 from backend.database import Base
+
+
+def _utc_now() -> datetime:
+    """Timezone-aware UTC timestamp helper."""
+    return datetime.now(timezone.utc)
 
 class FinancialStatement(Base):
     """
@@ -40,6 +45,9 @@ class FinancialStatement(Base):
     net_satislar = Column(Float, nullable=False, default=0.0)         # Hasılat / Net Satışlar (Revenue)
     favok = Column(Float, nullable=False, default=0.0)                # FAVÖK (EBITDA)
     net_kar = Column(Float, nullable=False, default=0.0)              # Net Dönem Kârı / Zararı (Net Income)
+    brut_kar = Column(Float, nullable=True)                           # Brüt Kâr (Gross Profit, opsiyonel)
+    nakit = Column(Float, nullable=True)                              # Nakit ve Nakit Benzerleri (opsiyonel)
+    isletme_nakit_akisi = Column(Float, nullable=True)                # İşletme Faaliyetlerinden Nakit Akışı (CFO, opsiyonel)
 
     # --- Önceden Hesaplanmış Finansal Rasyolar (Ratios) ---
     current_ratio = Column(Float, nullable=True)     # Cari Oran: donen_varliklar / kisa_vadeli_yuk
@@ -51,8 +59,9 @@ class FinancialStatement(Base):
     # --- Doğrulama ve Audit Metadata ---
     is_balanced = Column(Boolean, default=True)      # Muhasebe eşitliği: Toplam Aktif == Toplam Pasif
     source_filename = Column(String(255), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    data_source = Column(String(64), nullable=True)  # Örn: yfinance_bist_live, csv_upload, canonical_seed
+    created_at = Column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now)
 
     __table_args__ = (
         UniqueConstraint('ticker', 'period', name='uq_financial_ticker_period'),
@@ -60,17 +69,37 @@ class FinancialStatement(Base):
     )
 
     def calculate_ratios(self):
-        """Finansal rasyoları otomatik türetir."""
+        """Finansal rasyoları ara dönem (3/6/9 aylık) yıllıklandırmasıyla uyumlu şekilde türetir."""
+        from backend.ratios import parse_period_year_month
+
+        _, months = parse_period_year_month(self.period)
+        ann_factor = (12.0 / float(months)) if (months and months < 12) else 1.0
+        net_kar_val = float(self.net_kar or 0.0)
+        annualized_net_kar = net_kar_val * ann_factor
+
         if self.kisa_vadeli_yuk and self.kisa_vadeli_yuk > 0:
             self.current_ratio = round(self.donen_varliklar / self.kisa_vadeli_yuk, 4)
+        else:
+            self.current_ratio = None
+
         if self.ozkaynaklar and self.ozkaynaklar > 0:
-            total_liab = (self.kisa_vadeli_yuk or 0) + (self.uzun_vadeli_yuk or 0)
+            total_liab = (self.kisa_vadeli_yuk or 0.0) + (self.uzun_vadeli_yuk or 0.0)
             self.debt_to_equity = round(total_liab / self.ozkaynaklar, 4)
-            self.roe = round((self.net_kar / self.ozkaynaklar) * 100, 2)
+            self.roe = round((annualized_net_kar / self.ozkaynaklar) * 100.0, 2)
+        else:
+            self.debt_to_equity = None
+            self.roe = None
+
+        # Net Kâr Marjı akım / akım oranı olduğundan yıllıklandırma çarpanından bağımsızdır
         if self.net_satislar and self.net_satislar > 0:
-            self.net_margin = round((self.net_kar / self.net_satislar) * 100, 2)
+            self.net_margin = round((net_kar_val / self.net_satislar) * 100.0, 2)
+        else:
+            self.net_margin = None
+
         if self.toplam_varliklar and self.toplam_varliklar > 0:
-            self.roa = round((self.net_kar / self.toplam_varliklar) * 100, 2)
+            self.roa = round((annualized_net_kar / self.toplam_varliklar) * 100.0, 2)
+        else:
+            self.roa = None
 
 
 class PriceBar(Base):
@@ -97,6 +126,26 @@ class PriceBar(Base):
     )
 
 
+class CompanyMetadata(Base):
+    """
+    Dinamik BIST Şirket Meta Verileri (yfinance / canlı kaynaklardan çekilen
+    şirket tam adı, sektör, ödenmiş sermaye/pay adedi ve son fiyat).
+    """
+    __tablename__ = "company_metadata"
+
+    ticker = Column(String(20), primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    sector = Column(String(128), nullable=False, default="BIST Genel")
+    bist = Column(String(32), nullable=False, default="BIST")
+    shares = Column(Float, nullable=True)
+    last_price = Column(Float, nullable=True)
+    daily_change_pct = Column(Float, nullable=True)
+    daily_volume = Column(Float, nullable=True)
+    quote_updated_at = Column(DateTime(timezone=True), nullable=True)
+    data_source = Column(String(64), nullable=False, default="yfinance_bist_live")
+    updated_at = Column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)
+
+
 class ModelConfig(Base):
     """
     Kantitatif Model Hiperparametreleri ve Konfigürasyon Tablosu (v3.2).
@@ -113,8 +162,8 @@ class ModelConfig(Base):
     # Tüm model hiperparametrelerini içeren JSON dizesi
     parameters = Column(Text, nullable=False)
     
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False)
 
     @classmethod
     def get_default_parameters(cls) -> dict:
@@ -150,7 +199,7 @@ class ModelConfig(Base):
             },
             "meta": {
                 "profile_name": "QuantFlux Production v3.2",
-                "updated_at": datetime.utcnow().isoformat() + "Z",
+                "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "version": "3.2"
             }
         }

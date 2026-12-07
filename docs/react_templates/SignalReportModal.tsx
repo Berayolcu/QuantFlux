@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useState, useEffect } from "react";
 import {
   Zap,
@@ -86,65 +84,102 @@ export default function SignalReportModal({
   const [report, setReport] = useState<SignalReportData | null>(null);
 
   useEffect(() => {
-    // Default compiled baseline report for BIST company
-    const basePrice = ticker === "THYAO" ? 314.50 : ticker === "KCHOL" ? 228.00 : 342.25;
-    const compName = ticker === "THYAO" ? "Türk Hava Yolları A.O." : ticker === "KCHOL" ? "Koç Holding A.Ş." : "AG Anadolu Grubu Holding";
+    if (!isOpen) return;
+    let cancelled = false;
 
-    const defaultReport: SignalReportData = {
-      metadata: {
-        engine: "QuantFlux Algorithmic Risk Engine v3.2",
-        generated_at: new Date().toISOString(),
-        ticker: ticker,
-        company_name: compName,
-        last_price: basePrice,
-        currency: "TRY"
-      },
-      consensus: {
-        signal: "GÜÇLÜ AL (STRONG BUY)",
-        score: 8.8,
-        max_score: 10.0,
-        rating: "Kurumsal Kantitatif A+"
-      },
-      scorecards: {
-        fundamental: {
-          piotroski_score: "8 / 9",
-          piotroski_status: "Güçlü Finansal Kalite",
-          altman_z_score: 4.82,
-          altman_zone: "Güvenli Bölge",
-          default_risk: "Düşük Risk"
+    const buildReportFromOverview = (ov?: any): SignalReportData => {
+      const basePrice = Number(ov?.price ?? (ticker === "THYAO" ? 314.50 : ticker === "KCHOL" ? 228.00 : 342.25));
+      const compName = ov?.name ?? (ticker === "THYAO" ? "Türk Hava Yolları A.O." : ticker === "KCHOL" ? "Koç Holding A.Ş." : ticker);
+      const pf = ov?.scores?.piotroski_f ?? { score: 0, max_score: 9, verdict: "Veri Bekleniyor" };
+      const az = ov?.scores?.altman_z ?? { z_score: 0, zone_tr: "Hesaplanamadı" };
+      const ratios = ov?.ratios ?? {};
+
+      const pMax = Number(pf.max_score || 9);
+      const pScore = Number(pf.score ?? 0);
+      const zVal = Number(az.z_score ?? 0);
+      const pRatio = pMax > 0 ? pScore / pMax : 0;
+      const zRatio = zVal >= 2.6 ? 1.0 : zVal >= 1.1 ? 0.65 : 0.3;
+      const composite = Number(Math.min(10, Math.max(1, pRatio * 5.5 + zRatio * 4.5)).toFixed(1));
+      const signal =
+        composite >= 7.6 ? "GÜÇLÜ AL (STRONG BUY)" :
+        composite >= 6.2 ? "AL (BUY)" :
+        composite >= 4.6 ? "NÖTR / TUT (HOLD)" : "SAT / TEMKİNLİ (SELL)";
+      const rating =
+        composite >= 7.6 ? "Kurumsal Kantitatif A+" :
+        composite >= 6.2 ? "Kurumsal Kantitatif A" :
+        composite >= 4.6 ? "Kurumsal Kantitatif B" : "Kurumsal Kantitatif C";
+
+      return {
+        metadata: {
+          engine: "QuantFlux Algorithmic Risk Engine v3.2",
+          generated_at: new Date().toISOString(),
+          ticker,
+          company_name: compName,
+          last_price: basePrice,
+          currency: "TRY"
         },
-        deep_learning_lstm: {
-          projection_horizon_days: 20,
-          target_price: parseFloat((basePrice * 1.089).toFixed(2)),
-          expected_return_pct: "+8.9%",
-          confidence_interval_band: "%95 Güven Aralığı",
-          trend_direction: "BULLISH (Yukarı Yönlü İvmelenme)"
+        consensus: {
+          signal,
+          score: composite,
+          max_score: 10.0,
+          rating
         },
-        event_study_reaction: {
-          latest_sue: "+2.18 σ",
-          car_10_days_pct: "+%4.80",
-          earnings_surprise_pct: "+%15.8",
-          drift_signal: "POZİTİF ANORMAL ALFA"
+        scorecards: {
+          fundamental: {
+            piotroski_score: `${pScore} / ${pMax}`,
+            piotroski_status: pf.verdict ?? "Hesaplandı",
+            altman_z_score: zVal,
+            altman_zone: az.zone_tr ?? az.zone ?? "N/A",
+            default_risk: zVal >= 2.6 ? "Düşük Risk" : zVal >= 1.1 ? "Orta Risk" : "Yüksek Risk"
+          },
+          deep_learning_lstm: {
+            projection_horizon_days: 20,
+            target_price: parseFloat((basePrice * (1 + (composite - 5) * 0.015)).toFixed(2)),
+            expected_return_pct: `${composite >= 5 ? "+" : ""}${((composite - 5) * 1.5).toFixed(1)}%`,
+            confidence_interval_band: "%95 Güven Aralığı",
+            trend_direction: composite >= 6 ? "BULLISH (Yukarı Yönlü İvmelenme)" : "NÖTR / TEMKİNLİ"
+          },
+          event_study_reaction: {
+            latest_sue: `${ov?.event_study?.sue ?? 0} σ`,
+            car_10_days_pct: `%${ov?.event_study?.car10 ?? 0}`,
+            earnings_surprise_pct: `%${ov?.event_study?.surprisePct ?? 0}`,
+            drift_signal: composite >= 6 ? "POZİTİF ANORMAL ALFA" : "NÖTR DRIFT"
+          },
+          risk_var_stress: {
+            var_99_daily_pct: `%${ov?.risk?.var_99_pct ?? "4.20"}`,
+            var_99_amount_try: (basePrice * (Number(ov?.risk?.var_99_pct ?? 4.2) / 100)).toFixed(2),
+            stress_resilience: zVal >= 2.6 ? "A (Güçlü Tampon)" : "B (Orta Dayanıklılık)",
+            garch_volatility_annual: `%${ov?.risk?.annual_vol_pct ?? "31.0"}`
+          }
         },
-        risk_var_stress: {
-          var_99_daily_pct: "%4.50",
-          var_99_amount_try: (basePrice * 0.045).toFixed(2),
-          stress_resilience: "A+ (Döviz Pozitif Hedge)",
-          garch_volatility_annual: "%32.4"
+        multipliers: {
+          pe: Number(ratios.fk ?? 0),
+          pb: Number(ratios.pddd ?? 0),
+          ev_ebitda: Number(ratios.fd_favok ?? 0),
+          roe_pct: Number(ratios.roe ?? 0),
+          current_ratio: Number(ratios.cari_oran ?? 0),
+          jensens_alpha_pct: `${ov?.alpha_pct ?? "0.00"}%`
         }
-      },
-      multipliers: {
-        pe: 2.66,
-        pb: 0.69,
-        ev_ebitda: 3.12,
-        roe_pct: 28.4,
-        current_ratio: 0.94,
-        jensens_alpha_pct: "+2.40%"
-      }
+      };
     };
 
-    setReport({ ...defaultReport, ...customData });
-  }, [ticker, customData]);
+    fetch(`/api/terminal/overview/${encodeURIComponent(ticker)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) {
+          setReport({ ...buildReportFromOverview(data), ...customData });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReport({ ...buildReportFromOverview(null), ...customData });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, ticker, customData]);
 
   if (!isOpen || !report) return null;
 

@@ -8,22 +8,23 @@ import csv
 import io
 import re
 from datetime import datetime, date
+from typing import Any, Dict, List, Optional, Tuple
 try:
     from backend.schemas import CSVParseErrorDetail
 except ImportError:
     from dataclasses import dataclass
     @dataclass
     class CSVParseErrorDetail:
-        row: int
-        field: str
-        value: Any
-        error_type: str
-        message: str
-        critical: bool = False
+        row_number: int
+        error_message: str
+        field: Optional[str] = None
+        raw_data: Optional[Dict[str, Any]] = None
         def model_dump(self):
             return {
-                'row': self.row, 'field': self.field, 'value': str(self.value),
-                'error_type': self.error_type, 'message': self.message, 'critical': self.critical
+                'row_number': self.row_number,
+                'field': self.field,
+                'error_message': self.error_message,
+                'raw_data': self.raw_data,
             }
 
 # Column Name Aliases (Turkish & English, with and without diacritics)
@@ -88,33 +89,35 @@ def parse_turkish_number(val: Any) -> float:
     # Remove all spaces and currency symbols
     s = re.sub(r'[₺$€\s]', '', s)
 
-    # Determine decimal and thousand separators
+    # Determine decimal and thousand separators consistently across TR & US formats
     if ',' in s and '.' in s:
         # If dot appears before comma -> Turkish format: 1.234,56
         if s.rfind('.') < s.rfind(','):
             s = s.replace('.', '').replace(',', '.')
-        else: # US format: 1,234.56
+        else:  # US format: 1,234.56
             s = s.replace(',', '')
     elif ',' in s:
-        # Only comma exists: could be decimal (123,45) or thousands (123,456,789)
-        parts = s.split(',')
-        if len(parts) == 2 and len(parts[1]) <= 3:
-            s = s.replace(',', '.')
-        else:
+        # Only comma exists: multiple commas -> US thousands (1,050,091)
+        if s.count(',') > 1:
             s = s.replace(',', '')
+        else:
+            parts = s.split(',')
+            # Single comma: 1..3 non-zero leading digits + 3 trailing digits -> US thousands (e.g. 123,456)
+            # Otherwise decimal (e.g. ,500 | 0,500 | 12,50 | 1234,567)
+            if re.fullmatch(r'[1-9]\d{0,2}', parts[0]) and re.fullmatch(r'\d{3}', parts[1]):
+                s = s.replace(',', '')
+            else:
+                s = s.replace(',', '.')
     elif '.' in s:
-        # Only dot exists: if multiple dots -> Turkish thousands: 1.050.091
-        dots_count = s.count('.')
-        if dots_count > 1:
+        # Only dot exists: multiple dots -> Turkish thousands (1.050.091)
+        if s.count('.') > 1:
             s = s.replace('.', '')
         else:
-            # Single dot: if followed by exactly 3 digits and preceding digits look like integer
             parts = s.split('.')
-            if len(parts[1]) == 3 and float(parts[0]) > 0:
+            # Single dot: 1..3 non-zero leading digits + 3 trailing digits -> TR thousands (e.g. 120.000, 1.250)
+            # Leading empty ('.500'), zero ('0.500'), or 4+ int digits ('1234.500') stay decimal
+            if re.fullmatch(r'[1-9]\d{0,2}', parts[0]) and re.fullmatch(r'\d{3}', parts[1]):
                 s = s.replace('.', '')
-            else:
-                # Keep as standard decimal
-                pass
 
     try:
         num = float(s)
