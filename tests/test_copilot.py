@@ -651,3 +651,71 @@ def test_copilot_gemini_uses_x_goog_api_key_header_and_supports_aq_keys(client, 
     assert url1 == "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"
     assert "?key=" not in url1
     assert {k.lower(): v for k, v in hdrs1.items()}.get("x-goog-api-key") == fake_aq_key
+
+
+def test_copilot_pure_greeting_is_neutral_robotic_and_skips_llm(client, monkeypatch):
+    copilot_mod.clear_copilot_context_cache()
+
+    def _forbid_llm_call(req, timeout=20):
+        raise AssertionError("Pure greetings must not call external LLM endpoints")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(copilot_mod.urllib.request, "urlopen", _forbid_llm_call)
+
+    for msg in ("selam", "Selamün aleyküm", "nasılsın", "teşekkürler"):
+        res = client.post(
+            "/api/copilot/chat",
+            json={"ticker": "THYAO", "message": msg},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        reply = body["reply"]
+        folded = reply.lower()
+        assert body["intent"] == "greeting"
+        assert "THYAO" in reply
+        assert "aleyküm" not in folded
+        assert "aleykum" not in folded
+        assert "memnuniyet" not in folded
+        assert "iyiyim" not in folded
+        assert "!" not in reply
+        assert body["eval_meta"]["faithfulness_check"] == "VERIFIED"
+
+
+def test_copilot_sanitizes_religious_greeting_prefix_from_llm_reply(client, monkeypatch):
+    copilot_mod.clear_copilot_context_cache()
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_gemini_urlopen(req, timeout=20):
+        resp_body = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": "Aleykümselam! THYAO verileri doğrulandı."}
+                        ]
+                    }
+                }
+            ]
+        }
+        return _FakeResp(json.dumps(resp_body).encode("utf-8"))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(copilot_mod.urllib.request, "urlopen", _fake_gemini_urlopen)
+
+    res = client.post(
+        "/api/copilot/chat",
+        json={"ticker": "THYAO", "message": "selam THYAO özeti"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["eval_meta"]["engine_mode"] == "llm_gemini"
+    assert body["reply"] == "THYAO verileri doğrulandı."
+    assert "Aleykümselam" in copilot_mod.SYSTEM_GUARDRAIL_PROMPT

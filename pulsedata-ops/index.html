@@ -2888,12 +2888,12 @@
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
                             <div class="setting-item">
                                 <label class="setting-label"><span>FastAPI Backend URL</span></label>
-                                <input type="text" class="setting-input" id="cfgApiUrl" value="http://localhost:8000">
+                                <input type="text" class="setting-input" id="cfgApiUrl" value="" placeholder="Otomatik (Mevcut Sunucu / Göreceli Yol)">
                                 <span style="font-size: 0.72rem; color: var(--text-muted);">Python kantitatif servis uç noktası.</span>
                             </div>
                             <div class="setting-item">
                                 <label class="setting-label"><span>WebSocket Stream URI</span></label>
-                                <input type="text" class="setting-input" id="cfgWsUrl" value="ws://localhost:8000/stream/quantflux">
+                                <input type="text" class="setting-input" id="cfgWsUrl" value="" placeholder="Otomatik (wss://.../stream/quantflux)">
                                 <span style="font-size: 0.72rem; color: var(--text-muted);">Canlı BIST fiyat ve log veri akışı soketi.</span>
                             </div>
                             <div class="setting-item">
@@ -3132,7 +3132,7 @@
 
             <div id="ai-chat-stream" class="ai-chat-stream">
                 <div class="ai-message ai-system">
-                    Merhaba! Ben QuantFlux EvalOps denetimli kantitatif copilotuyum. Aktif hissenin canlı bilanço, skorlama, stres testi ve ekonometrik metriklerini çok turlu sohbet hafızasıyla analiz edebilirim.
+                    QuantFlux AI hazır. EvalOps denetimli kantitatif analiz sistemi aktif. Hisse analizi, karşılaştırma, tarama veya stres testi sorgusu girebilirsiniz.
                 </div>
             </div>
 
@@ -3146,13 +3146,13 @@
 
     <script src="js/i18n.js?v=20261208"></script>
     <script src="js/bist100_data.js"></script>
-    <script src="js/data.js"></script>
-    <script src="js/charts.js"></script>
+    <script src="js/data.js?v=20261209"></script>
+    <script src="js/charts.js?v=20261209"></script>
     <script src="js/copilot_ui.js"></script>
     <script src="js/domino_map.js"></script>
     <script src="js/boardroom.js"></script>
     <script src="js/time_machine.js"></script>
-    <script src="js/app.js?v=20261208"></script>
+    <script src="js/app.js?v=20261209"></script>
     <script src="js/fx.js?v=20261208"></script>
 </body>
 </html>

@@ -152,7 +152,8 @@ _UI_SHOW_OR_BUILD_VERB_RE = re.compile(
 # ---------------------------------------------------------------------------
 
 _GREETING_PHRASES: Tuple[str, ...] = (
-    "selam", "selamlar", "slm", "merhaba", "merhabalar", "mrb",
+    "selam", "selamlar", "slm", "selamun aleykum", "selaminaleykum",
+    "merhaba", "merhabalar", "mrb",
     "gunaydin", "iyi gunler", "iyi aksamlar", "iyi geceler", "tunaydin",
     "hey", "hi", "hello", "nasilsin", "nasilsiniz", "naber", "ne haber",
     "kimsin", "sen kimsin", "ne yapabilirsin", "neler yapabilirsin",

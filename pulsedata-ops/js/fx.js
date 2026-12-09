@@ -1908,6 +1908,21 @@
 
         const selector = document.getElementById('companySelector');
         if (selector) {
+            const dominoView = document.getElementById('view-domino');
+            const wasOnDomino = Boolean(dominoView && dominoView.classList.contains('active'));
+
+            if (typeof window.selectOrFetchBistTicker === 'function') {
+                if (wasOnDomino && typeof window.switchView === 'function') {
+                    window.switchView('view-overview', { skipRender: true });
+                }
+                Promise.resolve(window.selectOrFetchBistTicker(clean)).then((ok) => {
+                    if (!ok && wasOnDomino && typeof window.switchView === 'function') {
+                        window.switchView('view-overview');
+                    }
+                });
+                return;
+            }
+
             const opt = selector.querySelector(`option[value="${clean}"]`);
             const hasLocalStatements = Boolean(
                 window.QuantData &&
@@ -1928,6 +1943,9 @@
                     selector.dispatchEvent(new Event('change', { bubbles: true }));
                 } else if (typeof window.switchActiveCompany === 'function') {
                     window.switchActiveCompany(clean);
+                    if (wasOnDomino && typeof window.switchView === 'function') {
+                        window.switchView('view-overview');
+                    }
                 } else if (opt) {
                     selector.value = clean;
                     selector.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1939,6 +1957,9 @@
             if (window.location.protocol !== 'file:' && typeof window.fetchLiveBistTicker === 'function') {
                 const searchInput = document.getElementById('searchInput');
                 if (searchInput) searchInput.value = clean;
+                if (wasOnDomino && typeof window.switchView === 'function') {
+                    window.switchView('view-overview', { skipRender: true });
+                }
                 window.fetchLiveBistTicker(clean);
                 return;
             }

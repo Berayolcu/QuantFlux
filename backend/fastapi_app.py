@@ -15,6 +15,7 @@ load_project_dotenv()
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -60,21 +61,41 @@ _raw_origins = os.getenv(
 )
 ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 ALLOW_CREDENTIALS = "*" not in ALLOWED_ORIGINS
+ALLOWED_ORIGIN_REGEX = os.getenv(
+    "ALLOWED_ORIGIN_REGEX",
+    r"^https://([a-z0-9-]+\.)?(trycloudflare\.com|lhr\.life|localhost\.run|ngrok-free\.app)$",
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+_BLOCKED_EXTENSIONS = (".env", ".db", ".sqlite", ".sqlite3", ".py", ".pyc")
+
 
 @app.middleware("http")
-async def revalidate_frontend_assets(request: Request, call_next):
+async def security_and_cache_headers(request: Request, call_next):
+    raw_path = request.url.path or "/"
+    path_lower = raw_path.lower()
+    segments = [seg for seg in path_lower.split("/") if seg]
+
+    # Defense-in-depth: never expose dotfiles (.env, .DS_Store, .git), DB files, or backend Python source
+    if (
+        ".." in segments
+        or any(seg.startswith(".") for seg in segments)
+        or (not path_lower.startswith("/api/") and path_lower.endswith(_BLOCKED_EXTENSIONS))
+    ):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
     response = await call_next(request)
-    path = request.url.path.lower()
-    if path == "/" or path.endswith((".html", ".css", ".js")):
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    if path_lower == "/" or path_lower.endswith((".html", ".css", ".js")):
         response.headers["Cache-Control"] = "no-cache"
     return response
 

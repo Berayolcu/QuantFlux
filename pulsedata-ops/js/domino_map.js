@@ -62,9 +62,9 @@
             return global.getApiBase();
         }
         if (global.location && global.location.origin && global.location.origin !== 'null') {
-            return global.location.origin;
+            return global.location.origin.replace(/\/+$/, '');
         }
-        return 'http://localhost:8000';
+        return '';
     }
 
     function isOfflineFileProtocol() {
@@ -1090,13 +1090,22 @@
             openDecisionCard(st);
             global.dispatchEvent(new CustomEvent('quantflux:domino-stock-select', { detail: { stock: st, data: state.lastData } }));
         };
-        canvas.ondblclick = (e) => {
+        canvas.ondblclick = async (e) => {
             const tile = e.target.closest('.domino-tile[data-ticker]');
             if (!tile) return;
             const ticker = tile.getAttribute('data-ticker');
-            if (ticker && typeof global.selectOrFetchBistTicker === 'function') {
-                global.selectOrFetchBistTicker(ticker);
-                if (typeof global.switchView === 'function') global.switchView('view-overview');
+            if (!ticker) return;
+            hideStockTooltip();
+            if (typeof global.switchView === 'function') {
+                global.switchView('view-overview', { skipRender: true });
+            }
+            if (typeof global.selectOrFetchBistTicker === 'function') {
+                const ok = await global.selectOrFetchBistTicker(ticker);
+                if (!ok && typeof global.switchView === 'function') {
+                    global.switchView('view-overview');
+                }
+            } else if (typeof global.switchView === 'function') {
+                global.switchView('view-overview');
             }
         };
     }
@@ -1424,12 +1433,17 @@
 
         const termBtn = card.querySelector('#dominoDcTerminalBtn');
         if (termBtn) {
-            termBtn.addEventListener('click', () => {
+            termBtn.addEventListener('click', async () => {
                 hideStockTooltip();
-                if (typeof global.selectOrFetchBistTicker === 'function') {
-                    global.selectOrFetchBistTicker(stock.ticker);
-                }
                 if (typeof global.switchView === 'function') {
+                    global.switchView('view-overview', { skipRender: true });
+                }
+                if (typeof global.selectOrFetchBistTicker === 'function') {
+                    const ok = await global.selectOrFetchBistTicker(stock.ticker);
+                    if (!ok && typeof global.switchView === 'function') {
+                        global.switchView('view-overview');
+                    }
+                } else if (typeof global.switchView === 'function') {
                     global.switchView('view-overview');
                 }
             });

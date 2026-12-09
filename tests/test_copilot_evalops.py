@@ -257,3 +257,30 @@ def test_copilot_chat_preserves_legacy_eval_meta_and_adds_layer3_fields(client, 
     assert body_llm["eval_meta"]["hallucination_shield_triggered"] is True
     assert HALLUCINATION_SHIELD_PREFIX in body_llm["reply"]
     assert "8888.88" in body_llm["reply"]
+
+
+def test_evalops_parses_thousand_separated_us_and_tr_numbers():
+    """Thousand-grouped numbers like 1,170.14 or 25,855,546.0 or 1.170,14 must not split into false unverified tokens."""
+    ctx = {
+        "ticker": "THYAO",
+        "price_try": 309.75,
+        "latest_period": "2026/06",
+        "kpis": {"revenue_mrd": 1170.14, "cogs_mrd": 1071.26},
+    }
+    tool_results = {
+        "screener": {
+            "matches": [
+                {"ticker": "GARAN", "price": 137.10, "daily_volume": 25855546.0},
+            ]
+        }
+    }
+    reply = (
+        "| Kalem | Değer |\n|---|---|\n"
+        "| Satış Hasılatı | 1,170.14 ₺ Mrd |\n"
+        "| Maliyet (TR format) | 1.071,26 ₺ Mrd |\n"
+        "| GARAN Hacim | 25,855,546.0 |\n"
+    )
+    audit = audit_copilot_response(reply=reply, contexts=[ctx], tool_results=tool_results)
+    assert audit["faithfulness_check"] == "VERIFIED"
+    assert audit["faithfulness_score_pct"] == 100
+    assert audit["unverified_numbers"] == []

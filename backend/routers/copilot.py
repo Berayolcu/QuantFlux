@@ -88,7 +88,12 @@ SYSTEM_GUARDRAIL_PROMPT = (
     "5. Yatırım tavsiyesi (al/sat emri) verme; yalnızca nicel göstergeleri objektif olarak yorumla.\n"
     "6. Çok turlu sohbet geçmişini takip et ve yanıtını profesyonel Türkçe **Markdown** ile yapılandır "
     "(kısa yönetici özeti, düzenli Markdown tabloları `| Metrik | Değer |`, kalın vurgular `**...**`).\n"
-    "7. Kullanıcı yalnızca kısa selamlama veya hal hatır sorusu yazdıysa bilanço/rasyo listesi dökmeden 1-2 cümlelik kısa, doğal ve yönlendirici bir karşılama yanıtı ver."
+    "7. ÜSLUP KURALI (DÜZ / NÖTR / ROBOTİK): Daima düz, nötr, nesnel, duygusuz ve kurumsal terminal/sistem dili kullan. "
+    "Ünlem işareti, samimi sohbet kalıpları, nezaket dolgu ifadeleri ('memnuniyet duyarım', 'harika soru', 'iyiyim teşekkürler', 'rica ederim' vb.) "
+    "ve dini/kültürel selamlaşma kalıpları ('Aleykümselam', 'Selamün aleyküm', 'Hoş geldiniz' vb.) KESİNLİKLE kullanma.\n"
+    "8. Kullanıcı yalnızca kısa selamlama, hal hatır veya teşekkür yazdıysa bilanço/rasyo dökümü yapmadan 1-2 cümlelik düz, nötr ve robotik bir sistem yanıtı ver "
+    "(ör. 'Merhaba. QuantFlux AI hazır. Aktif ekran: THYAO. Hisse analizi, karşılaştırma, tarama veya stres testi sorgusu girebilirsiniz.'). "
+    "'Selam' ifadesine asla 'Aleykümselam' ile karşılık verme."
 )
 
 
@@ -1037,7 +1042,8 @@ def _ensure_ticker_context(ticker: str, db: Session) -> Tuple[Dict[str, Any], bo
 
 
 _GREETING_PHRASES = (
-    "selam", "selamlar", "slm", "merhaba", "merhabalar", "mrb",
+    "selam", "selamlar", "slm", "selamun aleykum", "selaminaleykum",
+    "merhaba", "merhabalar", "mrb",
     "gunaydin", "iyi gunler", "iyi aksamlar", "iyi geceler", "tunaydin",
     "hey", "hi", "hello", "nasilsin", "nasilsiniz", "naber", "ne haber",
     "kimsin", "sen kimsin", "ne yapabilirsin", "neler yapabilirsin",
@@ -1079,28 +1085,46 @@ def _is_pure_greeting_or_smalltalk(message: str, mentioned_tickers: Optional[Lis
     return any(re.search(rf"(?<![a-z0-9]){re.escape(gp)}(?![a-z0-9])", cleaned) for gp in _GREETING_PHRASES)
 
 
+_RELIGIOUS_GREETING_PREFIX_RE = re.compile(
+    r"^\s*(?:ve\s+)?aleyk[üu]m\s*selam[!.,:;\s-]*",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_llm_greeting_tone(reply: str) -> str:
+    """Strips religious/informal greeting prefixes (e.g. 'Aleykümselam!') if an LLM emits one."""
+    if not reply:
+        return reply
+    cleaned = _RELIGIOUS_GREETING_PREFIX_RE.sub("", reply, count=1).lstrip()
+    if not cleaned:
+        return "Merhaba."
+    if cleaned != reply and cleaned[0].islower():
+        first = "İ" if cleaned[0] == "i" else cleaned[0].upper()
+        cleaned = first + cleaned[1:]
+    return cleaned
+
+
 def _render_natural_greeting(message: str, active_ticker: str) -> str:
-    """Produces a concise 1-2 sentence conversational Turkish greeting without dumping financial tables."""
+    """Produces a concise, flat, neutral, robotic Turkish system greeting without dumping financial tables."""
     folded = _fold_tr(message)
     if any(k in folded for k in ("tesekkur", "sag ol", "sagol", "eyvallah")):
         return (
-            f"Rica ederim! Şu an {active_ticker} ekranındasınız; bu hissenin veya başka bir BIST şirketinin "
-            f"(ör. Pegasus, Aselsan) bilanço, risk ya da stres analizini dilediğiniz zaman sorabilirsiniz."
+            f"Anlaşıldı. Aktif ekran: {active_ticker}. "
+            f"Yeni bir BIST hisse analizi, karşılaştırma, tarama veya stres testi sorgusu girebilirsiniz."
         )
     if any(k in folded for k in ("ne yapabilirsin", "neler yapabilirsin", "nasil yardimci", "kimsin", "yardim")):
         return (
-            f"Ben QuantFlux Kantitatif Copilotuyum ve şu an {active_ticker} ekranındasınız. "
-            f"Bu hissenin veya dilediğiniz herhangi bir BIST şirketinin (ör. Pegasus, Aselsan) bilanço sağlığı, "
-            f"değerleme çarpanları, piyasa riski veya stres testini analiz edebilir, iki şirketi karşılaştırabilirim."
+            f"QuantFlux AI kantitatif analiz sistemi. Aktif ekran: {active_ticker}. "
+            f"BIST hisseleri için bilanço sağlığı, değerleme çarpanları, piyasa riski, çoklu karşılaştırma ve stres testi sorgularını işleyebilirim."
         )
     if any(k in folded for k in ("nasilsin", "naber", "ne haber")):
         return (
-            f"Merhaba, iyiyim teşekkürler! Şu an {active_ticker} ekranındasınız; bu hissenin veya dilediğiniz "
-            f"herhangi bir BIST şirketinin (ör. Pegasus, Aselsan) bilanço, risk veya stres analizini sorabilirsiniz."
+            f"Sistem aktif. Aktif ekran: {active_ticker}. "
+            f"Hisse analizi, karşılaştırma, tarama veya stres testi sorgusu girebilirsiniz."
         )
     return (
-        f"Merhaba! Şu an {active_ticker} ekranındasınız; bu hissenin veya dilediğiniz herhangi bir BIST "
-        f"şirketinin (ör. Pegasus, Aselsan) bilanço, risk veya stres analizini sorabilirsiniz."
+        f"Merhaba. QuantFlux AI hazır. Aktif ekran: {active_ticker}. "
+        f"Hisse analizi, karşılaştırma, tarama veya stres testi sorgusu girebilirsiniz."
     )
 
 
@@ -1882,14 +1906,20 @@ def copilot_chat(req: CopilotChatRequest, db: Session = Depends(get_db)) -> Dict
     mode = "deterministic_grounded"
     engine_mode = "deterministic_quant"
 
-    if gemini_key:
+    if is_pure_greeting:
+        reply = _render_natural_greeting(req.message, active_ticker)
+        mode = "deterministic_grounded"
+        engine_mode = "deterministic_quant"
+    elif gemini_key:
         reply = _call_gemini(req.message, llm_context, gemini_key, history=clean_history)
         if reply:
+            reply = _sanitize_llm_greeting_tone(reply)
             mode = "gemini_grounded"
             engine_mode = "llm_gemini"
     elif openai_key:
         reply = _call_openai(req.message, llm_context, openai_key, history=clean_history)
         if reply:
+            reply = _sanitize_llm_greeting_tone(reply)
             mode = "openai_grounded"
             engine_mode = "llm_openai"
 

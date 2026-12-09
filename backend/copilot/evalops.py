@@ -34,7 +34,47 @@ _STANDALONE_YEAR_RE = re.compile(
     r"(?<![₺$€%0-9.,])\b(?:199\d|20[0-3]\d)\b(?![.,]\d|\s*(?:TL|₺|x|%|Mrd|Mn|bps|baz\s+puan))",
     re.IGNORECASE,
 )
-_NUM_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])([+-]?\d+(?:[.,]\d+)?)")
+_NUM_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])([+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?))"
+)
+_AMBIGUOUS_COMMA_THOUSANDS_RE = re.compile(r"^[+-]?[1-9]\d{0,2},\d{3}$")
+_AMBIGUOUS_DOT_THOUSANDS_RE = re.compile(r"^[+-]?[1-9]\d{0,2}\.\d{3}$")
+
+
+def _parse_numeric_candidates(raw_tok: str) -> List[float]:
+    """
+    Parses a numeric token supporting both US/EN (`1,170.14`, `25,855,546.0`) and
+    Turkish (`1.170,14`, `25.855.546`) thousand/decimal formats.
+    Returns the primary parsed float (plus an optional alternate interpretation only
+    for genuinely ambiguous single-separator 3-digit forms like `1,250` or `1.250`).
+    """
+    s = (raw_tok or "").strip()
+    if not s:
+        return []
+    has_comma = "," in s
+    has_dot = "." in s
+    try:
+        if has_comma and has_dot:
+            if s.rfind(",") < s.rfind("."):
+                # US format: 1,170.14 or 25,855,546.0
+                return [float(s.replace(",", ""))]
+            # Turkish format: 1.170,14 or 25.855.546,0
+            return [float(s.replace(".", "").replace(",", "."))]
+        if has_comma:
+            if s.count(",") >= 2:
+                return [float(s.replace(",", ""))]
+            if _AMBIGUOUS_COMMA_THOUSANDS_RE.match(s):
+                return [float(s.replace(",", "")), float(s.replace(",", "."))]
+            return [float(s.replace(",", "."))]
+        if has_dot:
+            if s.count(".") >= 2:
+                return [float(s.replace(".", ""))]
+            if _AMBIGUOUS_DOT_THOUSANDS_RE.match(s):
+                return [float(s), float(s.replace(".", ""))]
+            return [float(s)]
+        return [float(s)]
+    except ValueError:
+        return []
 
 # Structural / academic domain constants legitimately referenced in explanations
 STRUCTURAL_CONSTANTS: Set[float] = {
@@ -78,6 +118,8 @@ def _add_indexed_value(
     candidates: List[float] = [val, abs(val)]
     if abs(val) >= 1e6:
         candidates.extend([val / 1e9, abs(val) / 1e9, val / 1e6, abs(val) / 1e6])
+    if abs(val) >= 1e11:
+        candidates.extend([val / 1e12, abs(val) / 1e12])
     for c in candidates:
         key = (round(c, 6), source_label)
         if key not in seen:
@@ -110,11 +152,8 @@ def _index_recursive(
         scrubbed = _DATE_OR_PERIOD_RE.sub(" ", scrubbed)
         scrubbed = _INDEX_LABEL_RE.sub(" ", scrubbed)
         for m in _NUM_TOKEN_RE.finditer(scrubbed):
-            raw = m.group(1).replace(",", ".")
-            try:
-                _add_indexed_value(float(raw), source_label, index, seen)
-            except ValueError:
-                continue
+            for parsed_val in _parse_numeric_candidates(m.group(1)):
+                _add_indexed_value(parsed_val, source_label, index, seen)
 
 
 def _index_single_company_context(
@@ -401,14 +440,16 @@ def audit_copilot_response(
 
     for m in _NUM_TOKEN_RE.finditer(scrubbed):
         raw_tok = m.group(1)
-        norm_tok = raw_tok.replace(",", ".")
-        try:
-            num = float(norm_tok)
-        except ValueError:
+        candidates = _parse_numeric_candidates(raw_tok)
+        if not candidates:
             continue
 
         # 1. Check against source-attributed grounded index first
-        matched_source = _match_against_index(num, indexed)
+        matched_source = None
+        for cand in candidates:
+            matched_source = _match_against_index(cand, indexed)
+            if matched_source is not None:
+                break
         if matched_source is not None:
             checked += 1
             matched += 1
@@ -421,12 +462,12 @@ def audit_copilot_response(
             continue
 
         # 2. Allow known academic/structural constants without penalizing faithfulness
-        if _is_structural_constant(num):
+        if any(_is_structural_constant(cand) for cand in candidates):
             continue
 
         # 3. Unverified financial/statistical claim
         checked += 1
-        unverified.append(round(num, 4))
+        unverified.append(round(candidates[0], 4))
 
     if checked == 0:
         score_pct = 100

@@ -73,9 +73,9 @@
             return global.getApiBase();
         }
         if (global.location && global.location.origin && global.location.origin !== 'null') {
-            return global.location.origin;
+            return global.location.origin.replace(/\/+$/, '');
         }
-        return 'http://localhost:8000';
+        return '';
     }
 
     function isOfflineFileMode() {

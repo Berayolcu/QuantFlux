@@ -51,9 +51,9 @@
             return global.getApiBase();
         }
         if (global.location && global.location.origin && global.location.origin !== 'null') {
-            return global.location.origin;
+            return global.location.origin.replace(/\/+$/, '');
         }
-        return 'http://localhost:8000';
+        return '';
     }
 
     function isOfflineFileMode() {
@@ -1253,6 +1253,11 @@
             const hasShock = Boolean(pending.fx_shock_pct || pending.interest_shock_bps || pending.demand_shock_pct);
             setActivePresetChip(hasShock ? null : 'standard');
             conveneBoardroom(pending);
+            return;
+        }
+
+        // Do not wipe or reset an in-flight boardroom session for the same ticker (e.g. when hydrate completes after launchFromDomino)
+        if (state.isLoading && !tickerChanged) {
             return;
         }
 

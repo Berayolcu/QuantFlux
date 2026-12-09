@@ -35,6 +35,16 @@ def _resolve_latest_price(db: Session, clean_ticker: str, fallback_price: float)
     return resolve_latest_price(clean_ticker, db=db, fallback_price=fallback_price)
 
 
+def _safe_finite_float(val: Any, default: Optional[float] = 0.0) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
 @router.get("/overview/{ticker}", summary="Terminal Genel Bakış Finansalları ve Çarpanlar")
 def get_terminal_overview(
     ticker: str,
@@ -79,22 +89,25 @@ def get_terminal_overview(
             item: Dict[str, Any] = {
                 "period": s.period,
                 "disclosure_date": str(s.disclosure_date),
-                "donen_varliklar": s.donen_varliklar,
-                "duran_varliklar": s.duran_varliklar,
-                "toplam_varliklar": s.toplam_varliklar,
-                "kisa_vadeli_yuk": s.kisa_vadeli_yuk,
-                "uzun_vadeli_yuk": s.uzun_vadeli_yuk,
-                "ozkaynaklar": s.ozkaynaklar,
-                "net_satislar": s.net_satislar,
-                "favok": s.favok,
-                "net_kar": s.net_kar,
+                "donen_varliklar": _safe_finite_float(s.donen_varliklar, 0.0),
+                "duran_varliklar": _safe_finite_float(s.duran_varliklar, 0.0),
+                "toplam_varliklar": _safe_finite_float(s.toplam_varliklar, 0.0),
+                "kisa_vadeli_yuk": _safe_finite_float(s.kisa_vadeli_yuk, 0.0),
+                "uzun_vadeli_yuk": _safe_finite_float(s.uzun_vadeli_yuk, 0.0),
+                "ozkaynaklar": _safe_finite_float(s.ozkaynaklar, 0.0),
+                "net_satislar": _safe_finite_float(s.net_satislar, 0.0),
+                "favok": _safe_finite_float(s.favok, 0.0),
+                "net_kar": _safe_finite_float(s.net_kar, 0.0),
             }
-            if getattr(s, "brut_kar", None) is not None:
-                item["brut_kar"] = s.brut_kar
-            if getattr(s, "nakit", None) is not None:
-                item["nakit"] = s.nakit
-            if getattr(s, "isletme_nakit_akisi", None) is not None:
-                item["isletme_nakit_akisi"] = s.isletme_nakit_akisi
+            brut_kar_v = _safe_finite_float(getattr(s, "brut_kar", None), None)
+            if brut_kar_v is not None:
+                item["brut_kar"] = brut_kar_v
+            nakit_v = _safe_finite_float(getattr(s, "nakit", None), None)
+            if nakit_v is not None:
+                item["nakit"] = nakit_v
+            cfo_v = _safe_finite_float(getattr(s, "isletme_nakit_akisi", None), None)
+            if cfo_v is not None:
+                item["isletme_nakit_akisi"] = cfo_v
             if src:
                 item["data_source"] = src
             statements_data.append(item)

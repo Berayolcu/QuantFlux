@@ -4,18 +4,37 @@
 document.addEventListener('DOMContentLoaded', () => {
     if (window.lucide) { lucide.createIcons(); }
 
-    // Dynamic backend API & WS URL based on current host/port
-    const currentOrigin = window.location.origin && window.location.origin !== 'null'
-        ? window.location.origin
-        : 'http://localhost:8000';
+    // URL ?ticker= boot lock: must be resolved before any default THYAO render or view hydration
+    const BIST_TICKER_RE = /^[A-Z0-9]{3,8}$/;
+    function getRequestedTickerFromUrl() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            let raw = (params.get('ticker') || '').trim().toUpperCase();
+            if (raw.endsWith('.IS')) raw = raw.slice(0, -3);
+            if (raw && BIST_TICKER_RE.test(raw)) {
+                return raw;
+            }
+        } catch (_err) {
+            // Ignore malformed URL query parameters
+        }
+        return null;
+    }
+    let pendingUrlTicker = getRequestedTickerFromUrl();
+    const initialBootUrlTicker = pendingUrlTicker;
+    let userInitiatedCompanySwitch = false;
+
+    // Dynamic backend API & WS URL based on current protocol/origin (supports localhost & HTTPS tunnels)
+    const isHttpOrigin = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+        && window.location.origin && window.location.origin !== 'null';
+    const currentOrigin = isHttpOrigin ? window.location.origin.replace(/\/+$/, '') : '';
     const cfgApiInput = document.getElementById('cfgApiUrl');
-    if (cfgApiInput && (!cfgApiInput.value || cfgApiInput.value.includes('localhost:8000') || cfgApiInput.value.includes('localhost:8080'))) {
+    if (cfgApiInput && isHttpOrigin) {
         cfgApiInput.value = currentOrigin;
     }
     const cfgWsInput = document.getElementById('cfgWsUrl');
-    if (cfgWsInput && (!cfgWsInput.value || cfgWsInput.value.includes('localhost:8000') || cfgWsInput.value.includes('localhost:8080'))) {
+    if (cfgWsInput && isHttpOrigin && window.location.host) {
         const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        cfgWsInput.value = `${wsProto}//${window.location.host || 'localhost:8000'}/stream/quantflux`;
+        cfgWsInput.value = `${wsProto}//${window.location.host}/stream/quantflux`;
     }
 
     // 1. Theme Switcher (Synchronized across all 4 pages via localStorage)
@@ -169,6 +188,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderViewById(normalizedId, liveOverview = null) {
         const actTicker = window.QuantData ? window.QuantData.activeTicker : 'THYAO';
+        if (pendingUrlTicker && String(actTicker || '').toUpperCase() !== pendingUrlTicker) {
+            return;
+        }
         if (normalizedId === 'view-overview') {
             renderOverview(liveOverview);
             if (typeof window.initOverviewCharts === 'function') window.initOverviewCharts();
@@ -208,8 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) { lucide.createIcons(); }
     }
 
-    function activateView(viewKey) {
+    function activateView(viewKey, options = {}) {
         if (!viewKey) return;
+        const { skipRender = false } = options || {};
         const normalizedId = viewKey.startsWith('view-') ? viewKey : `view-${viewKey}`;
         const targetNav = Array.from(navItems).find(n => n.getAttribute('data-view') === normalizedId);
 
@@ -227,10 +250,16 @@ document.addEventListener('DOMContentLoaded', () => {
             void activeView.offsetWidth; // trigger reflow
             activeView.classList.add('active');
 
-            // Lazy-render ONLY the newly activated view
-            setTimeout(() => {
-                renderViewById(normalizedId);
-            }, 40);
+            // Lazy-render ONLY the newly activated view (skip while pendingUrlTicker boot lock holds)
+            if (!skipRender) {
+                setTimeout(() => {
+                    if (pendingUrlTicker) {
+                        const actTicker = window.QuantData ? String(window.QuantData.activeTicker || '').toUpperCase() : '';
+                        if (actTicker !== pendingUrlTicker) return;
+                    }
+                    renderViewById(normalizedId);
+                }, 40);
+            }
         }
     }
 
@@ -253,7 +282,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const companySelector = document.getElementById('companySelector');
     const searchInput = document.getElementById('searchInput');
     const fetchBistBtn = document.getElementById('fetchBistBtn');
-    const BIST_TICKER_RE = /^[A-Z0-9]{3,8}$/;
     const CORE_PRELOADED_TICKERS = new Set(['THYAO', 'PGSUS', 'KCHOL', 'AGHOL', 'BERA']);
     const dbReadyTickers = new Set(CORE_PRELOADED_TICKERS);
     let isFetchingLiveBist = false;
@@ -308,6 +336,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const clean = String(selectedTicker || '').trim().toUpperCase();
         if (!clean || clean === 'CUSTOM') return false;
 
+        // Explicit user selection always supersedes any lingering URL or default THYAO boot lock
+        userInitiatedCompanySwitch = true;
+        if (pendingUrlTicker && pendingUrlTicker !== clean) {
+            pendingUrlTicker = null;
+        }
+
         const prevTicker = (window.QuantData && window.QuantData.activeTicker) || 'THYAO';
         const isReadyInDb = dbReadyTickers.has(clean);
         const hasLocalStatements = Boolean(
@@ -318,36 +352,51 @@ document.addEventListener('DOMContentLoaded', () => {
             window.QuantData.companies[clean].statements.length > 0
         );
 
-        if (isReadyInDb || hasLocalStatements) {
-            await switchActiveCompany(clean);
-            return true;
-        }
+        try {
+            if (isReadyInDb || hasLocalStatements) {
+                const switched = await switchActiveCompany(clean, { allowOverridePendingUrl: true });
+                return Boolean(switched);
+            }
 
-        if (isStandaloneFileMode()) {
-            const meta = typeof window.findBist100Meta === 'function' ? window.findBist100Meta(clean) : null;
-            const companyLabel = meta ? `${clean} (${meta.name})` : clean;
-            window.showToast(
-                `${companyLabel} için tam bilanço çevrimdışı (file://) modda çekilemez. Canlı çekim için FastAPI sunucusunu başlatın veya yerel ön yüklü hisselerden birini seçin.`,
-                'warning'
-            );
+            if (isStandaloneFileMode()) {
+                const meta = typeof window.findBist100Meta === 'function' ? window.findBist100Meta(clean) : null;
+                const companyLabel = meta ? `${clean} (${meta.name})` : clean;
+                window.showToast(
+                    `${companyLabel} için tam bilanço çevrimdışı (file://) modda çekilemez. Canlı çekim için FastAPI sunucusunu başlatın veya yerel ön yüklü hisselerden birini seçin.`,
+                    'warning'
+                );
+                if (companySelector) companySelector.value = prevTicker;
+                return false;
+            }
+
+            window.showToast(`${clean} veritabanında bulunamadı; canlı 2 yıllık fiyat ve bilançosu BIST'ten çekiliyor...`, 'info');
+            const fetchedOk = await fetchLiveBistTicker(clean);
+            if (!fetchedOk && companySelector) {
+                companySelector.value = prevTicker;
+            }
+            return Boolean(fetchedOk);
+        } catch (err) {
+            console.error(`[QuantFlux] Şirket geçişi hatası (${clean}):`, err);
+            const reason = (err && err.message) ? err.message : String(err || 'Bilinmeyen hata');
+            window.showToast(`${clean} yüklenirken hata oluştu: ${reason}`, 'error');
             if (companySelector) companySelector.value = prevTicker;
+            if (typeof window.setChartsLoadingState === 'function') {
+                window.setChartsLoadingState(false);
+            }
             return false;
         }
-
-        window.showToast(`${clean} veritabanında bulunamadı; canlı 2 yıllık fiyat ve bilançosu BIST'ten çekiliyor...`, 'info');
-        const fetchedOk = await fetchLiveBistTicker(clean);
-        if (!fetchedOk && companySelector) {
-            companySelector.value = prevTicker;
-        }
-        return Boolean(fetchedOk);
     }
     window.selectOrFetchBistTicker = handleCompanySelection;
 
     if (companySelector) {
         companySelector.addEventListener('change', async (e) => {
             const wasOnDomino = isDominoViewActive();
-            const ok = await handleCompanySelection(e.target.value);
-            if (ok && wasOnDomino) {
+            const targetTicker = e.target.value;
+            if (wasOnDomino && targetTicker && targetTicker !== 'CUSTOM') {
+                activateView('view-overview', { skipRender: true });
+            }
+            const ok = await handleCompanySelection(targetTicker);
+            if (!ok && wasOnDomino) {
                 activateView('view-overview');
             }
         });
@@ -380,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function fetchLiveBistTicker(rawTicker) {
+    async function fetchLiveBistTicker(rawTicker, options = {}) {
         if (isFetchingLiveBist) return false;
         let clean = String(rawTicker || '').trim().toUpperCase();
         if (clean.endsWith('.IS')) clean = clean.slice(0, -3);
@@ -398,7 +447,18 @@ document.addEventListener('DOMContentLoaded', () => {
             return false;
         }
 
+        if (!options.isBootUrl) {
+            userInitiatedCompanySwitch = true;
+            if (pendingUrlTicker && pendingUrlTicker !== clean) {
+                pendingUrlTicker = null;
+            }
+        }
+
+        const prevActive = (window.QuantData && window.QuantData.activeTicker) ? String(window.QuantData.activeTicker).toUpperCase() : 'THYAO';
         setLiveBistFetchLoading(true, clean);
+        if (!isDominoViewActive() && clean !== prevActive) {
+            showPendingUrlTickerLoading(clean, `${clean}.IS canlı BIST verileri ve bilançosu çekiliyor...`);
+        }
         try {
             const res = await fetch(`${getApiBase()}/api/pipeline/fetch-bist/${encodeURIComponent(clean)}`, {
                 method: 'POST'
@@ -406,7 +466,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) {
                 const errDetail = data.detail || data.error || `${clean} için canlı BIST verisi çekilemedi.`;
+                if (dbReadyTickers.has(clean)) {
+                    window.showToast(`${clean} canlı yenileme başarısız oldu; veritabanındaki hazır kayıt yükleniyor.`, 'warning');
+                    await switchActiveCompany(clean, { allowOverridePendingUrl: true });
+                    return true;
+                }
                 window.showToast(errDetail, 'error');
+                if (!isDominoViewActive() && clean !== prevActive) {
+                    renderOverview();
+                }
                 return false;
             }
 
@@ -421,18 +489,25 @@ document.addEventListener('DOMContentLoaded', () => {
             dbReadyTickers.add(clean);
             upsertCompanySelectorOption(clean, data.name || clean, 'CANLI BIST');
             await syncCompaniesFromBackend();
+            // Re-assert ticker in ready catalog & dropdown in case sync rebuilt options without it
+            dbReadyTickers.add(clean);
+            upsertCompanySelectorOption(clean, data.name || clean, 'CANLI BIST');
             if (companySelector) {
                 companySelector.value = clean;
             }
             if (searchInput) searchInput.value = '';
 
-            // Refresh Copilot session context if same ticker was refreshed live
-            if (clean === copilotSessionTicker) {
+            // Refresh Copilot session context if same ticker was refreshed live (skip initial ?ticker= boot)
+            const wasBootPending = (pendingUrlTicker === clean);
+            if (wasBootPending) {
+                pendingUrlTicker = null;
+            }
+            if (clean === copilotSessionTicker && !wasBootPending) {
                 copilotChatHistory = [];
                 appendContextDivider(clean, data.name || clean, 'Canlı BIST verileri güncellendi');
             }
 
-            await switchActiveCompany(clean);
+            await switchActiveCompany(clean, { allowOverridePendingUrl: true });
             if (typeof pollPipelineStatusAndLogs === 'function') {
                 pollPipelineStatusAndLogs();
             }
@@ -444,7 +519,16 @@ document.addEventListener('DOMContentLoaded', () => {
             );
             return true;
         } catch (err) {
-            window.showToast(`${clean} canlı BIST çekimi sırasında bağlantı hatası: ${err.message || err}`, 'error');
+            console.error(`[QuantFlux] fetchLiveBistTicker failed (${clean}):`, err);
+            if (dbReadyTickers.has(clean)) {
+                window.showToast(`${clean} canlı bağlantı hatası; veritabanındaki hazır kayıt yükleniyor.`, 'warning');
+                await switchActiveCompany(clean, { allowOverridePendingUrl: true });
+                return true;
+            }
+            window.showToast(`${clean} canlı BIST çekimi sırasında hata oluştu: ${err.message || err}`, 'error');
+            if (!isDominoViewActive() && clean !== prevActive) {
+                renderOverview();
+            }
             return false;
         } finally {
             setLiveBistFetchLoading(false);
@@ -460,6 +544,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (triggerSwitch && query) {
             const wasOnDomino = isDominoViewActive();
             const isPeriodQuery = /^\d{4}[\/\-]\d{1,2}$/.test(query);
+            if (!isPeriodQuery && BIST_TICKER_RE.test(upperQuery) && dbReadyTickers.has(upperQuery)) {
+                if (wasOnDomino) activateView('view-overview', { skipRender: true });
+                const ok = await handleCompanySelection(upperQuery);
+                if (!ok && wasOnDomino) activateView('view-overview');
+                return;
+            }
             if (!isPeriodQuery && window.QuantData && window.QuantData.companies) {
                 const entries = Object.entries(window.QuantData.companies).filter(([k]) => k !== 'CUSTOM');
                 const exact = entries.find(([k]) => k.toUpperCase() === upperQuery);
@@ -469,33 +559,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
                 if (exact) {
                     const matchedTicker = exact[0];
-                    if (companySelector) {
-                        const opt = companySelector.querySelector(`option[value="${matchedTicker}"]`);
-                        if (opt) companySelector.value = matchedTicker;
-                    }
-                    await switchActiveCompany(matchedTicker);
-                    if (wasOnDomino) activateView('view-overview');
+                    if (wasOnDomino) activateView('view-overview', { skipRender: true });
+                    const ok = await handleCompanySelection(matchedTicker);
+                    if (!ok && wasOnDomino) activateView('view-overview');
                     return;
                 }
-                // If user typed a valid BIST ticker not yet in dropdown (e.g. ASELS, EREGL, TUPRS, MGROS), fetch live!
+                // If user typed a valid BIST ticker not yet in DB (e.g. KONTR, MIATK), fetch live!
                 if (BIST_TICKER_RE.test(upperQuery) && !isStandaloneFileMode()) {
+                    if (wasOnDomino) activateView('view-overview', { skipRender: true });
                     const ok = await fetchLiveBistTicker(upperQuery);
-                    if (ok && wasOnDomino) activateView('view-overview');
+                    if (!ok && wasOnDomino) activateView('view-overview');
                     return;
                 }
                 if (partial) {
                     const matchedTicker = partial[0];
-                    if (companySelector) {
-                        const opt = companySelector.querySelector(`option[value="${matchedTicker}"]`);
-                        if (opt) companySelector.value = matchedTicker;
-                    }
-                    await switchActiveCompany(matchedTicker);
-                    if (wasOnDomino) activateView('view-overview');
+                    if (wasOnDomino) activateView('view-overview', { skipRender: true });
+                    const ok = await handleCompanySelection(matchedTicker);
+                    if (!ok && wasOnDomino) activateView('view-overview');
                     return;
                 }
             } else if (!isPeriodQuery && BIST_TICKER_RE.test(upperQuery) && !isStandaloneFileMode()) {
+                if (wasOnDomino) activateView('view-overview', { skipRender: true });
                 const ok = await fetchLiveBistTicker(upperQuery);
-                if (ok && wasOnDomino) activateView('view-overview');
+                if (!ok && wasOnDomino) activateView('view-overview');
                 return;
             }
         }
@@ -552,11 +638,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fetchBistBtn) {
         fetchBistBtn.addEventListener('click', async () => {
             const wasOnDomino = isDominoViewActive();
-            const val = (searchInput && searchInput.value.trim())
-                ? searchInput.value.trim()
-                : (window.QuantData && window.QuantData.activeTicker ? window.QuantData.activeTicker : '');
+            const typedVal = (searchInput && searchInput.value.trim()) ? searchInput.value.trim() : '';
+            const activeT = (window.QuantData && window.QuantData.activeTicker) ? String(window.QuantData.activeTicker).toUpperCase() : '';
+            const val = typedVal || activeT;
+            const cleanVal = String(val || '').trim().toUpperCase().replace(/\.IS$/, '');
+
+            // If user typed a ticker already ready in SQLite (switching from another stock), open instantaneously from DB
+            if (typedVal && BIST_TICKER_RE.test(cleanVal) && dbReadyTickers.has(cleanVal) && cleanVal !== activeT) {
+                if (wasOnDomino) activateView('view-overview', { skipRender: true });
+                const ok = await handleCompanySelection(cleanVal);
+                if (ok && searchInput) searchInput.value = '';
+                if (!ok && wasOnDomino) activateView('view-overview');
+                return;
+            }
+
+            if (wasOnDomino && cleanVal && BIST_TICKER_RE.test(cleanVal)) {
+                activateView('view-overview', { skipRender: true });
+            }
             const ok = await fetchLiveBistTicker(val);
-            if (ok && wasOnDomino) {
+            if (!ok && wasOnDomino) {
                 activateView('view-overview');
             }
         });
@@ -639,14 +739,22 @@ document.addEventListener('DOMContentLoaded', () => {
     window.isStandaloneFileMode = isStandaloneFileMode;
 
     function getApiBase() {
+        if (isStandaloneFileMode()) {
+            return '';
+        }
+        const origin = (window.location.origin && window.location.origin !== 'null')
+            ? window.location.origin.replace(/\/+$/, '')
+            : '';
         const cfgInput = document.getElementById('cfgApiUrl');
         const configured = cfgInput && cfgInput.value ? cfgInput.value.trim().replace(/\/+$/, '') : '';
         if (configured && /^https?:\/\//i.test(configured)) {
+            // Prevent Mixed Content: never downgrade an HTTPS page (e.g. tunnel) to an HTTP API URL
+            if (window.location.protocol === 'https:' && /^http:\/\//i.test(configured)) {
+                return origin;
+            }
             return configured;
         }
-        return (window.location.origin && window.location.origin !== 'null')
-            ? window.location.origin
-            : 'http://localhost:8000';
+        return origin;
     }
     window.getApiBase = getApiBase;
 
@@ -654,7 +762,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const selector = document.getElementById('companySelector');
         if (!selector) return;
 
-        const currentSelection = (window.QuantData && window.QuantData.activeTicker) || selector.value || 'THYAO';
+        const currentSelection = (userInitiatedCompanySwitch && window.QuantData && window.QuantData.activeTicker)
+            ? window.QuantData.activeTicker
+            : (pendingUrlTicker || (window.QuantData && window.QuantData.activeTicker) || selector.value || 'THYAO');
 
         const grpReady = document.createElement('optgroup');
         grpReady.label = '★ Analizi Hazır / Veritabanında';
@@ -714,6 +824,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (placed.has(currentSelection)) {
             selector.value = currentSelection;
+        } else if (pendingUrlTicker) {
+            const tmpOpt = document.createElement('option');
+            tmpOpt.value = pendingUrlTicker;
+            tmpOpt.textContent = `${pendingUrlTicker} — Canlı BIST Yükleniyor...`;
+            tmpOpt.dataset.ready = 'false';
+            selector.insertBefore(tmpOpt, selector.firstChild);
+            selector.value = pendingUrlTicker;
         } else if (placed.has('THYAO')) {
             selector.value = 'THYAO';
         }
@@ -932,11 +1049,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function safeFiniteNum(val, fallback = 0) {
+        if (val === null || val === undefined || val === '') return fallback;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : fallback;
+    }
+
     async function switchActiveCompany(ticker, options = {}) {
-        if (!window.QuantData) return;
-        const { silent = false, skipDominoRerender = false } = options || {};
+        if (!window.QuantData) return false;
+        const { silent = false, skipDominoRerender = false, allowOverridePendingUrl = false, isBootDefault = false } = options || {};
+        const requestedUpper = String(ticker || '').trim().toUpperCase();
+        if (pendingUrlTicker && requestedUpper !== pendingUrlTicker && !allowOverridePendingUrl) {
+            return false;
+        }
+        if (!isBootDefault) {
+            userInitiatedCompanySwitch = true;
+        }
         const success = window.QuantData.setActiveTicker(ticker);
-        if (!success) return;
+        if (!success) return false;
 
         const activeTicker = window.QuantData.activeTicker;
         if (companySelector && companySelector.value !== activeTicker) {
@@ -952,19 +1082,25 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             // Hydrate live DB statements, live closing price, annualized multiples & scores from FastAPI
             liveOverview = await hydrateCompanyFromBackend(activeTicker);
-            if (window.QuantData.activeTicker !== activeTicker) return;
+            if (window.QuantData.activeTicker !== activeTicker) return false;
+
+            // Release URL boot lock for this ticker right before rendering views & charts
+            if (pendingUrlTicker && pendingUrlTicker === String(activeTicker || '').toUpperCase()) {
+                pendingUrlTicker = null;
+            }
 
             const company = window.QuantData.getActiveCompany();
+            const periodsArr = (company && Array.isArray(company.periods)) ? company.periods : [];
             updateCompanyDataSourceBadge(company, liveOverview);
 
             // Update Status Badge in Top Bar
             const statusBadge = document.getElementById('uploadStatusBadge');
             if (statusBadge) {
-                const pxTag = (liveOverview && liveOverview.price) ? ` • ₺${Number(liveOverview.price).toFixed(2)}` : '';
+                const pxTag = (liveOverview && liveOverview.price) ? ` • ₺${safeFiniteNum(liveOverview.price, 0).toFixed(2)}` : '';
                 const srcShort = (liveOverview && liveOverview.has_user_csv)
                     ? 'CSV+BIST'
                     : ((liveOverview && liveOverview.has_live_bist) ? 'CANLI BIST' : 'YEREL');
-                statusBadge.innerHTML = `<span class="pulse-dot" style="margin-right:6px;"></span> ${escapeHtml(activeTicker)} · ${escapeHtml(srcShort)} (${company.periods.length} Dönem${escapeHtml(pxTag)})`;
+                statusBadge.innerHTML = `<span class="pulse-dot" style="margin-right:6px;"></span> ${escapeHtml(activeTicker)} · ${escapeHtml(srcShort)} (${periodsArr.length} Dönem${escapeHtml(pxTag)})`;
                 statusBadge.style.color = 'var(--text-primary)';
                 statusBadge.style.borderColor = 'var(--color-cyan)';
             }
@@ -973,24 +1109,41 @@ document.addEventListener('DOMContentLoaded', () => {
             const currentViewEl = document.querySelector('.view-container.active');
             const currentViewId = (currentViewEl && currentViewEl.id) ? currentViewEl.id : 'view-overview';
             if (currentViewId !== 'view-overview') {
-                renderOverview(liveOverview);
+                try {
+                    renderOverview(liveOverview);
+                } catch (ovErr) {
+                    console.error(`[QuantFlux] renderOverview error (${activeTicker}):`, ovErr);
+                }
             }
             if (!(skipDominoRerender && currentViewId === 'view-domino')) {
-                renderViewById(currentViewId, liveOverview);
+                try {
+                    renderViewById(currentViewId, liveOverview);
+                } catch (viewErr) {
+                    console.error(`[QuantFlux] renderViewById(${currentViewId}) error (${activeTicker}):`, viewErr);
+                    window.showToast(
+                        `${activeTicker} görünümü çizilirken kısmi hata oluştu: ${(viewErr && viewErr.message) ? viewErr.message : viewErr}`,
+                        'warning'
+                    );
+                }
             }
 
             // Update AI Assistant Pills & Notification Popover
-            updateAIAssistantPills(company, liveOverview);
-            if (notifPopover && notifPopover.classList.contains('open')) {
-                renderNotificationPopover();
+            try {
+                updateAIAssistantPills(company, liveOverview);
+                if (notifPopover && notifPopover.classList.contains('open')) {
+                    renderNotificationPopover();
+                }
+            } catch (uiErr) {
+                console.error(`[QuantFlux] Auxiliary UI sync error (${activeTicker}):`, uiErr);
             }
 
             if (!silent) {
-                window.showToast(`${company.name} (${activeTicker}) verileri ve ekonometrik modelleri terminale bağlandı.`, 'success');
+                window.showToast(`${(company && company.name) || activeTicker} (${activeTicker}) verileri ve ekonometrik modelleri terminale bağlandı.`, 'success');
             }
             if (window.lucide) { lucide.createIcons(); }
+            return true;
         } finally {
-            if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist && !silent) {
+            if (typeof window.setChartsLoadingState === 'function' && !isFetchingLiveBist) {
                 window.setChartsLoadingState(false);
             }
         }
@@ -999,6 +1152,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5. Overview (Terminal) Renderer — Apples-to-Apples Annualized YoY & Zero Fabricated Fallbacks
     function renderOverview(liveOverviewParam) {
+        if (pendingUrlTicker) {
+            const activeT = (window.QuantData && window.QuantData.activeTicker)
+                ? String(window.QuantData.activeTicker).toUpperCase()
+                : '';
+            if (activeT !== pendingUrlTicker) return;
+        }
         const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
         if (!company || !company.data || company.data.length === 0) return;
 
@@ -1061,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (kpiPortfoy) {
             kpiPortfoy.innerText = (liveOv && liveOv.kpis && liveOv.kpis.net_income && liveOv.kpis.net_income.formatted)
                 ? liveOv.kpis.net_income.formatted
-                : `₺${(latest.netIncome / 1e9).toFixed(1)} Mrd`;
+                : `₺${(safeFiniteNum(latest.netIncome ?? latest.net_kar, 0) / 1e9).toFixed(1)} Mrd`;
         }
         updateTrendBadge('kpiNetIncomeTrend', yoyNI);
 
@@ -1069,7 +1228,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (varKpi) {
             varKpi.innerText = (liveOv && liveOv.kpis && liveOv.kpis.equity && liveOv.kpis.equity.formatted)
                 ? liveOv.kpis.equity.formatted
-                : `₺${(latest.equity / 1e9).toFixed(1)} Mrd`;
+                : `₺${(safeFiniteNum(latest.equity ?? latest.ozkaynaklar, 0) / 1e9).toFixed(1)} Mrd`;
         }
         updateTrendBadge('kpiEquityTrend', yoyEq);
 
@@ -1077,7 +1236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sharpeKpi) {
             sharpeKpi.innerText = (liveOv && liveOv.kpis && liveOv.kpis.ebitda && liveOv.kpis.ebitda.formatted)
                 ? liveOv.kpis.ebitda.formatted
-                : `₺${((latest.ebitda ?? 0) / 1e9).toFixed(1)} Mrd`;
+                : `₺${(safeFiniteNum(latest.ebitda ?? latest.favok, 0) / 1e9).toFixed(1)} Mrd`;
         }
         updateTrendBadge('kpiEbitdaTrend', yoyEbitda);
 
@@ -1085,13 +1244,28 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rowCountKpi) {
             rowCountKpi.innerText = (liveOv && liveOv.kpis && liveOv.kpis.total_assets && liveOv.kpis.total_assets.formatted)
                 ? liveOv.kpis.total_assets.formatted
-                : `₺${(latest.totalAssets / 1e9).toFixed(1)} Mrd`;
+                : `₺${(safeFiniteNum(latest.totalAssets ?? latest.toplam_varliklar, 0) / 1e9).toFixed(1)} Mrd`;
         }
         updateTrendBadge('kpiAssetsTrend', yoyAssets);
 
         // Header for multipliers
         const headerEl = document.getElementById('basicAnalysisHeader');
         if (headerEl) headerEl.innerText = `Temel Analiz & Çarpanlar (${company.ticker})`;
+
+        // Belt-and-suspenders: keep chart metadata pills synced even before Chart.js canvas initializes
+        const trendMetaEl = document.getElementById('overviewTrendMeta');
+        if (trendMetaEl) {
+            const srcShort = liveOv && liveOv.has_user_csv
+                ? 'Kullanıcı CSV + BIST'
+                : ((liveOv && liveOv.has_live_bist) ? 'BIST Canlı' : 'Yerel Veri');
+            const barInfo = (liveOv && liveOv.price_bars_count > 0) ? ` · ${liveOv.price_bars_count} İşlem Günü` : '';
+            trendMetaEl.textContent = `${company.data.length} Dönem Bilanço | Son Dönem: ${(latest && latest.period) || '--'}${barInfo} | Kaynak: ${srcShort}`;
+        }
+        const distMetaEl = document.getElementById('overviewDistMeta');
+        if (distMetaEl) {
+            const taMrd = safeFiniteNum(latest && (latest.toplam_varliklar ?? latest.totalAssets), 0) / 1e9;
+            distMetaEl.textContent = `Son Dönem: ${(latest && latest.period) || '--'} | Toplam Aktif: ₺${taMrd.toFixed(1)} Mrd`;
+        }
 
         // Multiples KPI on Overview (prefer live backend annualized/TTM multiples, zero fake defaults)
         const mult = (liveOv && liveOv.multiples) ? liveOv.multiples : null;
@@ -1134,10 +1308,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (mult && mult.net_debt_ebitda_display) {
                 nbEl.innerText = mult.net_debt_ebitda_display;
             } else {
-                const totalDebt = (latest.shortTermLiab || 0) + (latest.longTermLiab || 0);
-                const cashEst = (latest.currentAssets || 0) * 0.35;
+                const totalDebt = safeFiniteNum(latest.shortTermLiab ?? latest.kisa_vadeli_yuk, 0) + safeFiniteNum(latest.longTermLiab ?? latest.uzun_vadeli_yuk, 0);
+                const cashEst = safeFiniteNum(latest.currentAssets ?? latest.donen_varliklar, 0) * 0.35;
                 const netDebt = Math.max(0, totalDebt - cashEst);
-                const annEbitdaVal = latest.annualizedEbitda ?? latest.ebitda ?? 0;
+                const annEbitdaVal = safeFiniteNum(latest.annualizedEbitda ?? latest.ebitda ?? latest.favok, 0);
                 nbEl.innerText = annEbitdaVal > 0 ? `${(netDebt / annEbitdaVal).toFixed(2)}x` : 'N/A';
             }
         }
@@ -1147,7 +1321,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const roeVal = (mult && mult.roe !== undefined && mult.roe !== null)
                 ? Number(mult.roe)
                 : (latest.roe !== undefined && latest.roe !== null ? Number(latest.roe) : null);
-            if (roeVal === null) {
+            if (roeVal === null || !Number.isFinite(roeVal)) {
                 roeEl.innerText = 'N/A';
                 roeEl.className = 'text-muted';
             } else {
@@ -1165,12 +1339,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 : company.data;
             rowsToRender.forEach(item => {
                 const tr = document.createElement('tr');
-                const ca = Number(item.currentAssets ?? item.donen_varliklar ?? 0);
-                const fa = Number(item.fixedAssets ?? item.duran_varliklar ?? 0);
-                const ta = Number(item.totalAssets ?? item.toplam_varliklar ?? 0);
-                const stl = Number(item.shortTermLiab ?? item.kisa_vadeli_yuk ?? 0);
-                const eq = Number(item.equity ?? item.ozkaynaklar ?? 0);
-                const ni = Number(item.netIncome ?? item.net_kar ?? 0);
+                const ca = safeFiniteNum(item.currentAssets ?? item.donen_varliklar, 0);
+                const fa = safeFiniteNum(item.fixedAssets ?? item.duran_varliklar, 0);
+                const ta = safeFiniteNum(item.totalAssets ?? item.toplam_varliklar, 0);
+                const stl = safeFiniteNum(item.shortTermLiab ?? item.kisa_vadeli_yuk, 0);
+                const eq = safeFiniteNum(item.equity ?? item.ozkaynaklar, 0);
+                const ni = safeFiniteNum(item.netIncome ?? item.net_kar, 0);
                 const interimTag = item.is_interim ? ' <span style="font-size:0.65rem; color:var(--text-muted);">(Ara)</span>' : '';
                 tr.innerHTML = `
                     <td style="font-weight:700; color:var(--color-cyan); font-family:monospace;">${escapeHtml(item.period)}${interimTag}</td>
@@ -1218,8 +1392,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const sim = buildLocalCanonicalStressSimulation(company, costPct, fxPct, 0, 0);
         const k = sim.kpis;
-        const diffMrd = Number(k.net_income_diff);
-        const newNetMrd = Number(k.stressed_net_income);
+        const diffMrd = safeFiniteNum(k.net_income_diff, 0);
+        const newNetMrd = safeFiniteNum(k.stressed_net_income, 0);
 
         if (stressImpactEl) {
             if (Math.abs(diffMrd) < 0.005) {
@@ -1353,22 +1527,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Altman Z UI Elements
+        const azScoreNum = safeFiniteNum(az.z_score, 0);
         const azValEl = document.getElementById('altmanScoreVal');
         if (azValEl) {
-            azValEl.innerText = az.z_score;
+            azValEl.innerText = (az.z_score !== null && az.z_score !== undefined) ? az.z_score : 'N/A';
             azValEl.className = az.color === 'emerald' ? 'text-emerald' : (az.color === 'amber' ? 'text-amber' : 'text-rose');
         }
 
         const azBadgeEl = document.getElementById('altmanZoneBadge');
         const azBadgeText = document.getElementById('altmanZoneText');
         if (azBadgeEl && azBadgeText) {
-            azBadgeText.innerText = az.zone_tr || az.zone;
-            azBadgeEl.className = `score-badge-pill score-badge-${az.color}`;
+            azBadgeText.innerText = az.zone_tr || az.zone || 'N/A';
+            azBadgeEl.className = `score-badge-pill score-badge-${az.color || 'amber'}`;
         }
 
         const azPointer = document.getElementById('altmanMeterPointer');
         if (azPointer) {
-            const gaugePct = az.gauge_pct || Math.min(96, Math.max(8, (az.z_score / 5.0) * 100));
+            const gaugePct = safeFiniteNum(az.gauge_pct, Math.min(96, Math.max(8, (azScoreNum / 5.0) * 100)));
             azPointer.style.left = `${gaugePct}%`;
         }
 
@@ -1576,16 +1751,24 @@ document.addEventListener('DOMContentLoaded', () => {
                     let cmp0 = null;
                     let cmp1 = null;
                     if (sameQPrevIdx > 0) {
-                        cmp0 = Number(getRowVal(periods[0], row));
-                        cmp1 = Number(getRowVal(periods[sameQPrevIdx], row));
+                        const raw0 = getRowVal(periods[0], row);
+                        const raw1 = getRowVal(periods[sameQPrevIdx], row);
+                        cmp0 = (raw0 !== null && raw0 !== undefined && raw0 !== '--') ? Number(raw0) : null;
+                        cmp1 = (raw1 !== null && raw1 !== undefined && raw1 !== '--') ? Number(raw1) : null;
                     } else if (row.isFlow && typeof window.annualizeFlowItem === 'function') {
-                        cmp0 = window.annualizeFlowItem(periods, 0, row.key, row.altKey).value;
-                        cmp1 = window.annualizeFlowItem(periods, 1, row.key, row.altKey).value;
+                        const raw0 = getRowVal(periods[0], row);
+                        const raw1 = getRowVal(periods[1], row);
+                        if (raw0 !== null && raw0 !== undefined && raw1 !== null && raw1 !== undefined) {
+                            cmp0 = window.annualizeFlowItem(periods, 0, row.key, row.altKey).value;
+                            cmp1 = window.annualizeFlowItem(periods, 1, row.key, row.altKey).value;
+                        }
                     } else {
-                        cmp0 = Number(getRowVal(periods[0], row));
-                        cmp1 = Number(getRowVal(periods[1], row));
+                        const raw0 = getRowVal(periods[0], row);
+                        const raw1 = getRowVal(periods[1], row);
+                        cmp0 = (raw0 !== null && raw0 !== undefined && raw0 !== '--') ? Number(raw0) : null;
+                        cmp1 = (raw1 !== null && raw1 !== undefined && raw1 !== '--') ? Number(raw1) : null;
                     }
-                    if (cmp0 !== null && cmp1 !== null && !isNaN(cmp0) && !isNaN(cmp1) && cmp1 !== 0) {
+                    if (cmp0 !== null && cmp1 !== null && Number.isFinite(cmp0) && Number.isFinite(cmp1) && cmp1 !== 0) {
                         const chg = ((cmp0 - cmp1) / Math.abs(cmp1)) * 100;
                         const chgColor = chg >= 0 ? 'var(--color-emerald)' : 'var(--color-rose)';
                         yoyStr = `<span style="color:${chgColor}; font-weight:600;">${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%</span>`;
@@ -1798,11 +1981,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 esCarTitle.innerText = `Kümülatif Anormal Getiri (CAR) Zaman Yolu ${econ.event_window || `[-${reqHalf}, +${reqHalf}]`} Gün`;
             }
             if (document.getElementById('esCaarVal')) document.getElementById('esCaarVal').innerText = `${totalCar >= 0 ? '+' : ''}${totalCar.toFixed(2)}%`;
-            if (document.getElementById('esTStatVal')) document.getElementById('esTStatVal').innerText = `${Number(econ.t_stat).toFixed(2)} (p = ${Number(econ.p_value).toFixed(4)})`;
+            if (document.getElementById('esTStatVal')) document.getElementById('esTStatVal').innerText = `${safeFiniteNum(econ.t_stat, 0).toFixed(2)} (p = ${safeFiniteNum(econ.p_value, 1).toFixed(4)})`;
             if (document.getElementById('esDriftDaysVal')) document.getElementById('esDriftDaysVal').innerText = `${econ.event_window || `[-${reqHalf}, +${reqHalf}] Gün`}`;
             if (document.getElementById('esAlphaSignalVal')) {
-                const alphaAnn = Number(econ.capm_alpha || 0) * 252 * 100;
-                document.getElementById('esAlphaSignalVal').innerText = `${alphaAnn >= 0 ? '+' : ''}${alphaAnn.toFixed(2)}% (β=${Number(econ.capm_beta).toFixed(2)})`;
+                const alphaAnn = safeFiniteNum(econ.capm_alpha, 0) * 252 * 100;
+                document.getElementById('esAlphaSignalVal').innerText = `${alphaAnn >= 0 ? '+' : ''}${alphaAnn.toFixed(2)}% (β=${safeFiniteNum(econ.capm_beta, 1).toFixed(2)})`;
             }
 
             const tbody = document.getElementById('esEventsTableBody');
@@ -1929,15 +2112,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (document.getElementById('mfAlphaTrend')) {
                 document.getElementById('mfAlphaTrend').innerText = `p = ${pInt.toFixed(4)} ${sigStars(pInt)}`;
             }
-            if (document.getElementById('mfR2Val')) document.getElementById('mfR2Val').innerText = Number(m.r_squared).toFixed(4);
+            if (document.getElementById('mfR2Val')) document.getElementById('mfR2Val').innerText = safeFiniteNum(m.r_squared, 0).toFixed(4);
             if (document.getElementById('mfAdjR2Val')) {
-                document.getElementById('mfAdjR2Val').innerText = `Düzeltilmiş R²: ${Number(m.adj_r_squared).toFixed(4)} | F-Stat: ${Number(m.f_statistic).toFixed(2)}`;
+                document.getElementById('mfAdjR2Val').innerText = `Düzeltilmiş R²: ${safeFiniteNum(m.adj_r_squared, 0).toFixed(4)} | F-Stat: ${safeFiniteNum(m.f_statistic, 0).toFixed(2)}`;
             }
-            if (document.getElementById('mfDwVal')) document.getElementById('mfDwVal').innerText = Number(m.durbin_watson).toFixed(2);
+            if (document.getElementById('mfDwVal')) document.getElementById('mfDwVal').innerText = safeFiniteNum(m.durbin_watson, 2).toFixed(2);
 
             const mktFactor = regData.factors.find(f => f.id === 'mkt_return') || regData.factors[0];
             if (document.getElementById('mfMarketBetaVal') && mktFactor) {
-                document.getElementById('mfMarketBetaVal').innerText = Number(mktFactor.coefficient).toFixed(3);
+                document.getElementById('mfMarketBetaVal').innerText = safeFiniteNum(mktFactor.coefficient, 0).toFixed(3);
             }
 
             const tbody = document.getElementById('mfFactorsTableBody');
@@ -2551,15 +2734,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const crEl = document.getElementById('stressNewCrVal');
-        const stressedCr = Number(k.stressed_current_ratio);
+        const baseCrRaw = k.base_current_ratio;
+        const stressedCrRaw = k.stressed_current_ratio;
+        const hasValidCr = stressedCrRaw !== null && stressedCrRaw !== undefined
+            && Number.isFinite(Number(stressedCrRaw))
+            && !(Number(stressedCrRaw) === 0 && (baseCrRaw === null || baseCrRaw === undefined || Number(baseCrRaw) === 0));
+        const stressedCr = hasValidCr ? Number(stressedCrRaw) : null;
         if (crEl) {
-            crEl.innerText = `${stressedCr.toFixed(2)}x`;
-            crEl.className = stressedCr >= 1.0 ? 'kpi-value text-emerald' : 'kpi-value text-rose';
+            if (stressedCr === null) {
+                crEl.innerText = 'N/A';
+                crEl.className = 'kpi-value text-muted';
+            } else {
+                crEl.innerText = `${stressedCr.toFixed(2)}x`;
+                crEl.className = stressedCr >= 1.0 ? 'kpi-value text-emerald' : 'kpi-value text-rose';
+            }
         }
         const crBadge = document.getElementById('stressCrBadge');
         if (crBadge) {
-            crBadge.innerText = stressedCr >= 1.0 ? 'Likidite Yeterli' : 'Baskı Altında';
-            crBadge.className = stressedCr >= 1.0 ? 'trend positive' : 'trend negative';
+            if (stressedCr === null) {
+                crBadge.innerText = 'Banka / Finans Bilançosu';
+                crBadge.className = 'trend neutral';
+            } else {
+                crBadge.innerText = stressedCr >= 1.0 ? 'Likidite Yeterli' : 'Baskı Altında';
+                crBadge.className = stressedCr >= 1.0 ? 'trend positive' : 'trend negative';
+            }
         }
 
         const varEl = document.getElementById('stressStressedVarVal');
@@ -2905,7 +3103,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const apiUrl = document.getElementById('cfgApiUrl')?.value || getApiBase();
+        const apiUrl = getApiBase();
         fetch(`${apiUrl}/api/terminal/model-configs/active`)
             .then(res => {
                 if (!res.ok) throw new Error("HTTP error " + res.status);
@@ -2993,7 +3191,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.showToast("Ayarlar LocalStorage'a kaydedildi ve tüm sekmelere uygulandı (Yerel mod).", 'success');
                 return;
             }
-            const apiUrl = document.getElementById('cfgApiUrl')?.value || getApiBase();
+            const apiUrl = getApiBase();
             fetch(`${apiUrl}/api/terminal/model-configs/save`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -3028,7 +3226,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 applyLocalReset();
                 return;
             }
-            const apiUrl = document.getElementById('cfgApiUrl')?.value || getApiBase();
+            const apiUrl = getApiBase();
             fetch(`${apiUrl}/api/terminal/model-configs/reset`, { method: 'POST' })
                 .then(res => {
                     if (!res.ok) throw new Error('offline');
@@ -4003,7 +4201,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     let copilotChatHistory = [];
-    let copilotSessionTicker = (window.QuantData && window.QuantData.activeTicker) ? window.QuantData.activeTicker : 'THYAO';
+    let copilotSessionTicker = pendingUrlTicker || ((window.QuantData && window.QuantData.activeTicker) ? window.QuantData.activeTicker : 'THYAO');
 
     function formatEngineModeLabel(engineMode) {
         if (engineMode === 'llm_gemini') return 'LLM Gemini';
@@ -4099,9 +4297,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function generateAIResponse(prompt) {
         const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
         const ticker = company ? company.ticker : (window.QuantData.activeTicker || 'THYAO');
-        const apiBase = (window.location.origin && window.location.origin !== 'null')
-            ? window.location.origin
-            : 'http://localhost:8000';
+        const apiBase = getApiBase();
 
         // Prepare last 8 turns of multi-turn history BEFORE appending current prompt
         const historyPayload = copilotChatHistory.slice(-8);
@@ -4238,11 +4434,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Bind initial pills dynamically from active company
-    const initialCompany = (window.QuantData && window.QuantData.getActiveCompany)
-        ? window.QuantData.getActiveCompany()
-        : { ticker: copilotSessionTicker, name: copilotSessionTicker };
-    updateAIAssistantPills(initialCompany);
+    // Bind initial pills dynamically from active company (defer when ?ticker= boot lock is active)
+    if (!pendingUrlTicker) {
+        const initialCompany = (window.QuantData && window.QuantData.getActiveCompany)
+            ? window.QuantData.getActiveCompany()
+            : { ticker: copilotSessionTicker, name: copilotSessionTicker };
+        updateAIAssistantPills(initialCompany);
+    }
 
     if (copilotUI && typeof copilotUI.initExpandablePanel === 'function') {
         copilotUI.initExpandablePanel(aiChatWindow, aiExpandBtn);
@@ -4254,9 +4452,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function syncCopilotEngineBadge() {
         if (!copilotUI || !aiEngineStatusBadge || typeof copilotUI.refreshCopilotStatusBadge !== 'function') return;
-        const apiBase = (window.location.origin && window.location.origin !== 'null')
-            ? window.location.origin
-            : 'http://localhost:8000';
+        const apiBase = getApiBase();
         copilotUI.refreshCopilotStatusBadge(aiEngineStatusBadge, apiBase, isStandaloneFileMode());
     }
     syncCopilotEngineBadge();
@@ -4364,10 +4560,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const dwElem = document.getElementById('fiDwVal');
         const vifBadge = document.getElementById('fiVifBadge');
 
-        if (r2Elem && regData.metrics) r2Elem.innerText = regData.metrics.r_squared.toFixed(3);
-        if (adjR2Elem && regData.metrics) adjR2Elem.innerText = regData.metrics.adj_r_squared.toFixed(3);
-        if (fstatElem && regData.metrics) fstatElem.innerText = regData.metrics.f_statistic.toFixed(2);
-        if (dwElem && regData.metrics) dwElem.innerText = regData.metrics.durbin_watson.toFixed(2);
+        if (r2Elem && regData.metrics) r2Elem.innerText = safeFiniteNum(regData.metrics.r_squared, 0).toFixed(3);
+        if (adjR2Elem && regData.metrics) adjR2Elem.innerText = safeFiniteNum(regData.metrics.adj_r_squared, 0).toFixed(3);
+        if (fstatElem && regData.metrics) fstatElem.innerText = safeFiniteNum(regData.metrics.f_statistic, 0).toFixed(2);
+        if (dwElem && regData.metrics) dwElem.innerText = safeFiniteNum(regData.metrics.durbin_watson, 2).toFixed(2);
 
         if (vifBadge && regData.vif_control) {
             if (regData.vif_control.all_passed) {
@@ -4388,40 +4584,48 @@ document.addEventListener('DOMContentLoaded', () => {
         regData.factors.forEach(f => {
             const tr = document.createElement('tr');
             const isPositive = f.direction_code === 'POSITIVE';
-            const catBadgeBg = f.category.includes('Temel') ? 'rgba(0, 242, 254, 0.1)' :
-                               f.category.includes('Sürpriz') ? 'rgba(16, 185, 129, 0.1)' :
-                               f.category.includes('Kaldıraç') ? 'rgba(245, 158, 11, 0.1)' :
-                               f.category.includes('Risk') ? 'rgba(244, 63, 94, 0.1)' : 'rgba(0, 242, 254, 0.1)';
-            const catBadgeColor = f.category.includes('Temel') ? 'var(--color-cyan)' :
-                                 f.category.includes('Sürpriz') ? 'var(--color-emerald)' :
-                                 f.category.includes('Kaldıraç') ? 'var(--color-amber)' :
-                                 f.category.includes('Risk') ? 'var(--color-rose)' : 'var(--color-cyan)';
+            const catStr = String(f.category || '');
+            const catBadgeBg = catStr.includes('Temel') ? 'rgba(0, 242, 254, 0.1)' :
+                               catStr.includes('Sürpriz') ? 'rgba(16, 185, 129, 0.1)' :
+                               catStr.includes('Kaldıraç') ? 'rgba(245, 158, 11, 0.1)' :
+                               catStr.includes('Risk') ? 'rgba(244, 63, 94, 0.1)' : 'rgba(0, 242, 254, 0.1)';
+            const catBadgeColor = catStr.includes('Temel') ? 'var(--color-cyan)' :
+                                 catStr.includes('Sürpriz') ? 'var(--color-emerald)' :
+                                 catStr.includes('Kaldıraç') ? 'var(--color-amber)' :
+                                 catStr.includes('Risk') ? 'var(--color-rose)' : 'var(--color-cyan)';
             const barColor = isPositive ? 'var(--color-cyan)' : 'var(--color-rose)';
+            const coefVal = safeFiniteNum(f.coefficient, 0);
+            const seVal = safeFiniteNum(f.std_err, 0);
+            const tVal = safeFiniteNum(f.t_stat, 0);
+            const pVal = safeFiniteNum(f.p_value, 1);
+            const vifVal = safeFiniteNum(f.vif, 1);
+            const barW = Math.max(0, Math.min(100, safeFiniteNum(f.bar_width_pct, 0)));
+            const relImp = safeFiniteNum(f.relative_importance_pct, 0);
 
             tr.innerHTML = `
                 <td>
                     <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(f.name)}</div>
-                    <div style="font-size: 0.72rem; color: var(--text-muted);">${escapeHtml(f.description)}</div>
+                    <div style="font-size: 0.72rem; color: var(--text-muted);">${escapeHtml(f.description || '')}</div>
                 </td>
-                <td><span class="badge" style="background: ${catBadgeBg}; color: ${catBadgeColor}; font-size: 0.7rem;">${escapeHtml(f.category)}</span></td>
-                <td><span class="${isPositive ? 'text-emerald' : 'text-rose'}" style="font-weight: 600;">${escapeHtml(f.direction)}</span></td>
+                <td><span class="badge" style="background: ${catBadgeBg}; color: ${catBadgeColor}; font-size: 0.7rem;">${escapeHtml(catStr)}</span></td>
+                <td><span class="${isPositive ? 'text-emerald' : 'text-rose'}" style="font-weight: 600;">${escapeHtml(f.direction || '')}</span></td>
                 <td style="font-family: monospace; font-weight: 600;">
-                    ${f.coefficient >= 0 ? '+' : ''}${f.coefficient.toFixed(3)}
-                    <span style="font-size: 0.7rem; color: var(--text-muted);">(SE: ${f.std_err.toFixed(3)})</span>
+                    ${coefVal >= 0 ? '+' : ''}${coefVal.toFixed(3)}
+                    <span style="font-size: 0.7rem; color: var(--text-muted);">(SE: ${seVal.toFixed(3)})</span>
                 </td>
                 <td style="font-family: monospace;">
-                    <span class="${f.is_statistically_significant ? 'text-emerald' : 'text-amber'}">t: ${f.t_stat >= 0 ? '+' : ''}${f.t_stat.toFixed(2)}</span>
-                    <span style="font-size: 0.7rem; color: var(--text-muted);">(p=${f.p_value < 0.001 ? '<0.001' : f.p_value.toFixed(3)})</span>
+                    <span class="${f.is_statistically_significant ? 'text-emerald' : 'text-amber'}">t: ${tVal >= 0 ? '+' : ''}${tVal.toFixed(2)}</span>
+                    <span style="font-size: 0.7rem; color: var(--text-muted);">(p=${pVal < 0.001 ? '<0.001' : pVal.toFixed(3)})</span>
                 </td>
                 <td style="font-family: monospace;">
-                    <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--color-emerald); font-size: 0.7rem;">${f.vif.toFixed(2)} ✓</span>
+                    <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--color-emerald); font-size: 0.7rem;">${vifVal.toFixed(2)} ✓</span>
                 </td>
                 <td>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <div style="flex: 1; background: var(--bg-page); border-radius: 4px; height: 8px; overflow: hidden;">
-                            <div style="width: ${f.bar_width_pct}%; background: ${barColor}; height: 100%; border-radius: 4px;"></div>
+                            <div style="width: ${barW}%; background: ${barColor}; height: 100%; border-radius: 4px;"></div>
                         </div>
-                        <span style="font-size: 0.75rem; font-family: monospace; color: var(--text-secondary); width: 38px;">%${f.relative_importance_pct}</span>
+                        <span style="font-size: 0.75rem; font-family: monospace; color: var(--text-secondary); width: 38px;">%${relImp}</span>
                     </div>
                 </td>
             `;
@@ -4479,72 +4683,180 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.renderFeatureImportanceTable = renderFeatureImportanceTable;
 
-    function getRequestedTickerFromUrl() {
-        try {
-            const params = new URLSearchParams(window.location.search || '');
-            let raw = (params.get('ticker') || '').trim().toUpperCase();
-            if (raw.endsWith('.IS')) raw = raw.slice(0, -3);
-            if (raw && BIST_TICKER_RE.test(raw)) {
-                return raw;
+    function showPendingUrlTickerLoading(ticker, customMessage = '') {
+        const clean = String(ticker || '').trim().toUpperCase();
+        if (!clean) return;
+        const meta = typeof window.findBist100Meta === 'function' ? window.findBist100Meta(clean) : null;
+        const displayName = (meta && meta.name) ? meta.name : clean;
+        const detailMsg = customMessage || `${clean} veritabanı kontrol ediliyor ve canlı BIST verileri hazırlanıyor...`;
+
+        if (companySelector) {
+            let opt = companySelector.querySelector(`option[value="${clean}"]`);
+            if (!opt) {
+                opt = document.createElement('option');
+                opt.value = clean;
+                opt.textContent = `${clean} — ${formatShortCompanyName(displayName, clean)}`;
+                opt.dataset.ready = 'false';
+                companySelector.insertBefore(opt, companySelector.firstChild);
             }
-        } catch (_err) {
-            // Ignore malformed URL query parameters
+            companySelector.value = clean;
         }
-        return null;
+
+        const titleEl = document.getElementById('overviewCompanyTitle');
+        if (titleEl) {
+            titleEl.textContent = `${displayName} (${clean})`;
+        }
+        const subEl = document.getElementById('overviewCompanySubtitle');
+        if (subEl) {
+            subEl.textContent = detailMsg;
+        }
+        const badgeEl = document.getElementById('companyDataSourceBadge');
+        if (badgeEl) {
+            badgeEl.className = 'data-source-badge badge-live-bist';
+            badgeEl.textContent = `● ${clean} YÜKLENİYOR...`;
+        }
+        const headerEl = document.getElementById('basicAnalysisHeader');
+        if (headerEl) {
+            headerEl.textContent = `Temel Analiz & Çarpanlar (${clean})`;
+        }
+        const statusBadge = document.getElementById('uploadStatusBadge');
+        if (statusBadge) {
+            statusBadge.innerHTML = `<span class="bist-fetch-spinner" style="display:inline-block; margin-right:6px;"></span> ${escapeHtml(clean)} canlı BIST hazırlanıyor...`;
+            statusBadge.style.borderColor = 'var(--color-cyan)';
+        }
+        if (typeof window.setChartsLoadingState === 'function') {
+            window.setChartsLoadingState(true, detailMsg);
+        }
     }
 
     // 15. Initial Boot: Default to BIST-100 Domino Map unless ?ticker= is requested
-    const initialUrlTicker = getRequestedTickerFromUrl();
-    if (initialUrlTicker) {
-        activateView('view-overview');
+    if (pendingUrlTicker) {
+        activateView('view-overview', { skipRender: true });
+        showPendingUrlTickerLoading(pendingUrlTicker);
     } else if (isDominoViewActive() && typeof window.initDominoMapView === 'function') {
         window.initDominoMapView();
     }
 
     setTimeout(async () => {
         await syncCompaniesFromBackend();
-        const urlTicker = initialUrlTicker || getRequestedTickerFromUrl();
 
-        if (urlTicker) {
-            if (isDominoViewActive()) {
-                activateView('view-overview');
+        // If the user already explicitly selected a company during startup, NEVER override them back to THYAO or the initial URL ticker
+        if (userInitiatedCompanySwitch) {
+            pendingUrlTicker = null;
+            return;
+        }
+
+        const requestedTicker = pendingUrlTicker || initialBootUrlTicker;
+
+        if (requestedTicker) {
+            pendingUrlTicker = requestedTicker;
+            const overviewViewEl = document.getElementById('view-overview');
+            if (!overviewViewEl || !overviewViewEl.classList.contains('active')) {
+                activateView('view-overview', { skipRender: true });
             }
-            const isReadyInDb = dbReadyTickers.has(urlTicker);
+
+            const isReadyInDb = dbReadyTickers.has(requestedTicker);
             const hasLocalStatements = Boolean(
                 window.QuantData &&
                 window.QuantData.companies &&
-                window.QuantData.companies[urlTicker] &&
-                Array.isArray(window.QuantData.companies[urlTicker].statements) &&
-                window.QuantData.companies[urlTicker].statements.length > 0
+                window.QuantData.companies[requestedTicker] &&
+                Array.isArray(window.QuantData.companies[requestedTicker].statements) &&
+                window.QuantData.companies[requestedTicker].statements.length > 0
             );
 
-            if (isReadyInDb || hasLocalStatements) {
-                if (companySelector) {
-                    const opt = companySelector.querySelector(`option[value="${urlTicker}"]`);
-                    if (opt) companySelector.value = urlTicker;
-                }
-                await switchActiveCompany(urlTicker);
-                return;
-            }
+            try {
+                let canLoadDirectly = isReadyInDb || hasLocalStatements;
 
-            if (!isStandaloneFileMode()) {
-                window.showToast(`${urlTicker} veritabanında bulunamadı; canlı BIST verileri ve bilançosu çekiliyor...`, 'info');
-                const ok = await fetchLiveBistTicker(urlTicker);
-                if (ok) return;
-            } else {
-                const meta = typeof window.findBist100Meta === 'function' ? window.findBist100Meta(urlTicker) : null;
-                const label = meta ? `${urlTicker} (${meta.name})` : urlTicker;
+                // Secondary backend probe if /api/companies didn't include the ticker yet
+                if (!canLoadDirectly && !isStandaloneFileMode()) {
+                    try {
+                        const probeRes = await fetch(`${getApiBase()}/api/terminal/overview/${encodeURIComponent(requestedTicker)}`);
+                        if (probeRes && probeRes.ok) {
+                            const probeJson = await probeRes.json().catch(() => null);
+                            if (probeJson && Number(probeJson.statements_count || 0) > 0 && probeJson.data_source !== 'synthetic_fallback') {
+                                dbReadyTickers.add(requestedTicker);
+                                upsertCompanySelectorOption(requestedTicker, probeJson.name || requestedTicker, probeJson.data_source_label || 'CANLI BIST');
+                                canLoadDirectly = true;
+                            }
+                        }
+                    } catch (_probeErr) {
+                        // Fall through to live BIST fetch
+                    }
+                }
+
+                if (userInitiatedCompanySwitch) {
+                    pendingUrlTicker = null;
+                    return;
+                }
+
+                if (canLoadDirectly) {
+                    if (companySelector) {
+                        const opt = companySelector.querySelector(`option[value="${requestedTicker}"]`);
+                        if (opt) companySelector.value = requestedTicker;
+                    }
+                    // Release URL boot lock before switching so overview & charts render immediately without self-blocking
+                    pendingUrlTicker = null;
+                    await switchActiveCompany(requestedTicker, { allowOverridePendingUrl: true, isBootDefault: true });
+                    return;
+                }
+
+                if (!isStandaloneFileMode()) {
+                    const liveLoadingMsg = `${requestedTicker} veritabanında bulunamadı; canlı 2 yıllık BIST fiyat ve bilançosu çekiliyor...`;
+                    showPendingUrlTickerLoading(requestedTicker, liveLoadingMsg);
+                    window.showToast(liveLoadingMsg, 'info');
+
+                    const ok = await fetchLiveBistTicker(requestedTicker, { isBootUrl: true });
+                    pendingUrlTicker = null;
+                    if (ok) {
+                        if (overviewViewEl && !overviewViewEl.classList.contains('active')) {
+                            activateView('view-overview', { skipRender: true });
+                        }
+                        renderViewById('view-overview');
+                        return;
+                    }
+
+                    if (typeof window.setChartsLoadingState === 'function') {
+                        window.setChartsLoadingState(false);
+                    }
+                    window.showToast(
+                        `${requestedTicker} canlı BIST kaynağından çekilemedi; varsayılan THYAO ekranına dönülüyor.`,
+                        'warning'
+                    );
+                    await switchActiveCompany('THYAO', { allowOverridePendingUrl: true, isBootDefault: true });
+                    return;
+                }
+
+                const meta = typeof window.findBist100Meta === 'function' ? window.findBist100Meta(requestedTicker) : null;
+                const label = meta ? `${requestedTicker} (${meta.name})` : requestedTicker;
+                pendingUrlTicker = null;
+                if (typeof window.setChartsLoadingState === 'function') {
+                    window.setChartsLoadingState(false);
+                }
                 window.showToast(
                     `${label} için canlı çekim çevrimdışı (file://) modda yapılamaz; varsayılan THYAO açılıyor.`,
                     'warning'
                 );
+                await switchActiveCompany('THYAO', { allowOverridePendingUrl: true, isBootDefault: true });
+                return;
+            } catch (bootErr) {
+                console.error('[QuantFlux] URL ticker boot failed:', bootErr);
+                pendingUrlTicker = null;
+                if (typeof window.setChartsLoadingState === 'function') {
+                    window.setChartsLoadingState(false);
+                }
+                const errReason = (bootErr && bootErr.message) ? bootErr.message : String(bootErr || 'Bilinmeyen hata');
+                window.showToast(
+                    `${requestedTicker} yüklenirken hata oluştu (${errReason}); varsayılan THYAO ekranına dönülüyor.`,
+                    'error'
+                );
+                await switchActiveCompany('THYAO', { allowOverridePendingUrl: true, isBootDefault: true });
+                return;
             }
-
-            await switchActiveCompany('THYAO');
-            return;
         }
 
         // Normal landing: stay on view-domino and silently hydrate default THYAO context in background
-        await switchActiveCompany('THYAO', { silent: true, skipDominoRerender: true });
+        if (!userInitiatedCompanySwitch) {
+            await switchActiveCompany('THYAO', { silent: true, skipDominoRerender: true, isBootDefault: true });
+        }
     }, 100);
 });

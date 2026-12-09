@@ -23,6 +23,32 @@ function getChartThemeColors() {
 }
 window.getChartThemeColors = getChartThemeColors;
 
+function safeChartNum(val, fallback = 0) {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function destroyChartSafely(canvasEl, existingRef) {
+    if (existingRef && typeof existingRef.destroy === 'function') {
+        try {
+            existingRef.destroy();
+        } catch (_err) {
+            // Ignore already-destroyed reference
+        }
+    }
+    if (typeof Chart !== 'undefined' && typeof Chart.getChart === 'function' && canvasEl) {
+        try {
+            const registered = Chart.getChart(canvasEl);
+            if (registered && registered !== existingRef && typeof registered.destroy === 'function') {
+                registered.destroy();
+            }
+        } catch (_err) {
+            // Ignore registry lookup errors
+        }
+    }
+}
+
 function syncChartJsThemeDefaults() {
     if (typeof Chart === 'undefined') return getChartThemeColors();
     const tc = getChartThemeColors();
@@ -32,6 +58,11 @@ function syncChartJsThemeDefaults() {
     if (Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
         Chart.defaults.plugins.legend.labels.color = tc.textSecondary;
     }
+    if (Chart.defaults.scale) {
+        if (Chart.defaults.scale.grid) Chart.defaults.scale.grid.color = tc.gridColor;
+        if (Chart.defaults.scale.ticks) Chart.defaults.scale.ticks.color = tc.textSecondary;
+        if (Chart.defaults.scale.title) Chart.defaults.scale.title.color = tc.textMuted;
+    }
     return tc;
 }
 
@@ -40,19 +71,34 @@ if (typeof Chart !== 'undefined') {
     Chart.register({
         id: 'quantfluxThemeSync',
         beforeInit(chart) {
-            const tc = syncChartJsThemeDefaults();
-            const opts = chart.options || {};
-            if (opts.plugins && opts.plugins.legend && opts.plugins.legend.labels) {
-                opts.plugins.legend.labels.color = tc.textSecondary;
-            }
-            if (opts.scales) {
-                Object.values(opts.scales).forEach((scale) => {
-                    if (!scale || typeof scale !== 'object') return;
-                    if (scale.grid) scale.grid.color = tc.gridColor;
-                    scale.ticks = scale.ticks || {};
-                    scale.ticks.color = tc.textSecondary;
-                    if (scale.title) scale.title.color = tc.textMuted;
-                });
+            try {
+                const tc = syncChartJsThemeDefaults();
+                // IMPORTANT (Chart.js v4): Never mutate resolved `chart.options` Proxy directly
+                // (`scale.ticks = scale.ticks || {}` causes infinite Proxy recursion).
+                // Only update the raw plain user config object before Chart.js resolves options.
+                const rawOpts = chart && chart.config && chart.config._config && chart.config._config.options;
+                if (!rawOpts || typeof rawOpts !== 'object') return;
+                if (rawOpts.plugins && rawOpts.plugins.legend && rawOpts.plugins.legend.labels) {
+                    rawOpts.plugins.legend.labels.color = tc.textSecondary;
+                }
+                if (rawOpts.scales && typeof rawOpts.scales === 'object') {
+                    Object.keys(rawOpts.scales).forEach((scaleKey) => {
+                        const scale = rawOpts.scales[scaleKey];
+                        if (!scale || typeof scale !== 'object') return;
+                        if (scale.grid && typeof scale.grid === 'object') {
+                            scale.grid.color = tc.gridColor;
+                        }
+                        if (!scale.ticks || typeof scale.ticks !== 'object') {
+                            scale.ticks = {};
+                        }
+                        scale.ticks.color = tc.textSecondary;
+                        if (scale.title && typeof scale.title === 'object') {
+                            scale.title.color = tc.textMuted;
+                        }
+                    });
+                }
+            } catch (_err) {
+                // Theme sync must never crash chart instantiation
             }
         }
     });
@@ -81,10 +127,11 @@ let esCarChart = null;
 let mfAttrChart = null;
 let stressMcChart = null;
 
-// Main Chart Initializer (lazy-aware: refreshes only the active visible tab unless forceAll=true)
+// Main Chart Initializer (lazy-aware: refreshes only the active visible tab unless forceAll === true)
 function initCharts(forceAll = false) {
     syncChartJsThemeDefaults();
-    if (forceAll) {
+    const runAll = forceAll === true;
+    if (runAll) {
         initOverviewCharts();
         initTimeseriesDeepChart();
         initRiskCharts();
@@ -96,6 +143,7 @@ function initCharts(forceAll = false) {
     }
     const activeViewEl = document.querySelector('.view-container.active');
     const activeViewId = (activeViewEl && activeViewEl.id) ? activeViewEl.id : 'view-overview';
+    if (activeViewId === 'view-domino') return;
     if (activeViewId === 'view-overview') initOverviewCharts();
     else if (activeViewId === 'view-timeseries') initTimeseriesDeepChart();
     else if (activeViewId === 'view-risk') initRiskCharts();
@@ -133,48 +181,69 @@ function _formatShortChartDate(rawLabel) {
 
 // 1. Overview Charts
 function initOverviewCharts() {
-    const hasData = window.QuantData && window.QuantData.assets && window.QuantData.assets.length > 0;
+    const company = (window.QuantData && typeof window.QuantData.getActiveCompany === 'function')
+        ? window.QuantData.getActiveCompany()
+        : null;
+    const rawList = (company && Array.isArray(company.data) && company.data.length > 0)
+        ? company.data
+        : ((window.QuantData && Array.isArray(window.QuantData.assets)) ? window.QuantData.assets : []);
+    const hasData = Array.isArray(rawList) && rawList.length > 0;
     
     const toggleEmptyState = (containerId, canvasId) => {
         const container = document.getElementById(containerId);
-        if(!container) return null;
+        if (!container) return null;
         const banner = container.querySelector('.empty-state-banner');
         const canvas = document.getElementById(canvasId);
         if (hasData) {
-            if(banner) banner.style.display = 'none';
-            if(canvas) canvas.style.display = 'block';
+            if (banner) banner.style.display = 'none';
+            if (canvas) canvas.style.display = 'block';
             return canvas;
         } else {
-            if(banner) banner.style.display = 'flex';
-            if(canvas) canvas.style.display = 'none';
+            if (banner) banner.style.display = 'flex';
+            if (canvas) canvas.style.display = 'none';
             return null;
         }
     };
 
     const tsCtx = toggleEmptyState('timeSeriesContainer', 'timeSeriesChart');
-    if (tsCtx) {
-        const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
-        const dataList = (company && company.data) ? company.data : window.QuantData.assets;
-        
-        // Chronological order: oldest -> newest (left -> right)
-        const chronList = (window.parsePeriodSortKey)
-            ? dataList.slice().sort((a,b) => window.parsePeriodSortKey(a.period) - window.parsePeriodSortKey(b.period))
-            : dataList.slice().reverse();
+    const chronList = hasData
+        ? ((typeof window.parsePeriodSortKey === 'function')
+            ? rawList.slice().sort((a, b) => window.parsePeriodSortKey(a && a.period) - window.parsePeriodSortKey(b && b.period))
+            : rawList.slice().reverse())
+        : [];
 
-        const labels = chronList.map(d => d.period);
-        const sales = chronList.map(d => {
-            const rawRev = d.net_satislar ?? d.revenue;
-            return (rawRev != null ? Number(rawRev) : 0) / 1e9;
-        });
-        const netIncome = chronList.map(d => {
-            const rawNi = d.net_kar ?? d.netIncome;
-            return (rawNi != null ? Number(rawNi) : 0) / 1e9;
-        });
+    if (!hasData) {
+        const trendMetaEl = document.getElementById('overviewTrendMeta');
+        if (trendMetaEl) trendMetaEl.textContent = 'Bilanço verisi bulunamadı';
+        const distMetaEl = document.getElementById('overviewDistMeta');
+        if (distMetaEl) distMetaEl.textContent = '--';
+    }
+
+    if (tsCtx) {
+        // Chronological order: oldest -> newest (left -> right)
+        const labels = chronList.map((d, idx) => (d && d.period) ? String(d.period) : `Dönem ${idx + 1}`);
+        const sales = chronList.map(d => safeChartNum(d ? (d.net_satislar ?? d.revenue) : 0, 0) / 1e9);
+        const netIncome = chronList.map(d => safeChartNum(d ? (d.net_kar ?? d.netIncome) : 0, 0) / 1e9);
 
         // Forecast projection next 2 periods dynamically computed (preserves 0 and negative values)
         const lastNet = netIncome.length > 0 ? netIncome[netIncome.length - 1] : 0;
 
-        const latestPeriodStr = chronList[chronList.length - 1] ? chronList[chronList.length - 1].period : '';
+        const latestPeriodStr = (chronList.length > 0 && chronList[chronList.length - 1] && chronList[chronList.length - 1].period)
+            ? String(chronList[chronList.length - 1].period)
+            : '';
+
+        // Always update metadata pill BEFORE Chart.js instantiation so it never gets stuck at "Bilanço dönemi yükleniyor..."
+        const trendMetaEl = document.getElementById('overviewTrendMeta');
+        if (trendMetaEl) {
+            const actTicker = (company && company.ticker) || (window.QuantData && window.QuantData.activeTicker) || '';
+            const liveOv = (window.QuantData && window.QuantData.liveOverview && window.QuantData.liveOverview[actTicker]) || null;
+            const srcShort = liveOv && liveOv.has_user_csv
+                ? 'Kullanıcı CSV + BIST'
+                : ((liveOv && liveOv.has_live_bist) ? 'BIST Canlı' : 'Yerel Veri');
+            const barInfo = (liveOv && liveOv.price_bars_count > 0) ? ` · ${liveOv.price_bars_count} İşlem Günü` : '';
+            trendMetaEl.textContent = `${chronList.length} Dönem Bilanço | Son Dönem: ${latestPeriodStr || '--'}${barInfo} | Kaynak: ${srcShort}`;
+        }
+
         let f1 = 'T+1 Projeksiyon';
         let f2 = 'T+2 Projeksiyon';
         if (latestPeriodStr && latestPeriodStr.includes('/')) {
@@ -199,195 +268,206 @@ function initOverviewCharts() {
         const f2Net = lastNet * 1.25;
         const f1Band = Math.max(Math.abs(f1Net) * 0.10, 0.5);
         const f2Band = Math.max(Math.abs(f2Net) * 0.14, 0.8);
-        const netForecast = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net, f2Net];
-        const upperCI = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net + f1Band, f2Net + f2Band];
-        const lowerCI = [...Array(netIncome.length - 1).fill(null), lastNet, f1Net - f1Band, f2Net - f2Band];
+        const padNulls = Array(Math.max(0, netIncome.length - 1)).fill(null);
+        const netForecast = [...padNulls, lastNet, f1Net, f2Net];
+        const upperCI = [...padNulls, lastNet, f1Net + f1Band, f2Net + f2Band];
+        const lowerCI = [...padNulls, lastNet, f1Net - f1Band, f2Net - f2Band];
 
-        if (timeSeriesChart) timeSeriesChart.destroy();
-        timeSeriesChart = new Chart(tsCtx.getContext('2d'), {
-            type: 'line',
-            data: {
-                labels: extendedLabels,
-                datasets: [
-                    {
-                        label: 'Net Satışlar / Hasılat (₺ Mrd)',
-                        data: salesHist,
-                        borderColor: '#60a5fa',
-                        backgroundColor: 'rgba(96, 165, 250, 0.1)',
-                        borderWidth: 2,
-                        tension: 0.3,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#60a5fa'
+        if (typeof Chart !== 'undefined') {
+            try {
+                destroyChartSafely(tsCtx, timeSeriesChart);
+                timeSeriesChart = null;
+                timeSeriesChart = new Chart(tsCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: extendedLabels,
+                        datasets: [
+                            {
+                                label: 'Net Satışlar / Hasılat (₺ Mrd)',
+                                data: salesHist,
+                                borderColor: '#60a5fa',
+                                backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                                borderWidth: 2,
+                                tension: 0.3,
+                                pointRadius: 4,
+                                pointBackgroundColor: '#60a5fa'
+                            },
+                            {
+                                label: 'Net Kâr (Tarihsel ₺ Mrd)',
+                                data: netHist,
+                                borderColor: '#a1a1aa',
+                                borderWidth: 2,
+                                tension: 0.3,
+                                pointRadius: 4,
+                                pointBackgroundColor: '#a1a1aa'
+                            },
+                            {
+                                label: 'Net Kâr Projeksiyonu (₺ Mrd)',
+                                data: netForecast,
+                                borderColor: '#06b6d4',
+                                borderWidth: 2.5,
+                                borderDash: [5, 5],
+                                tension: 0.3,
+                                pointRadius: 4,
+                                pointBackgroundColor: '#06b6d4'
+                            },
+                            {
+                                label: 'Üst Güven Bandı (%95)',
+                                data: upperCI,
+                                borderColor: 'transparent',
+                                backgroundColor: 'rgba(6, 182, 212, 0.12)',
+                                fill: '+1',
+                                pointRadius: 0
+                            },
+                            {
+                                label: 'Alt Güven Bandı (%95)',
+                                data: lowerCI,
+                                borderColor: 'transparent',
+                                fill: false,
+                                pointRadius: 0
+                            }
+                        ]
                     },
-                    {
-                        label: 'Net Kâr (Tarihsel ₺ Mrd)',
-                        data: netHist,
-                        borderColor: '#a1a1aa',
-                        borderWidth: 2,
-                        tension: 0.3,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#a1a1aa'
-                    },
-                    {
-                        label: 'Net Kâr Projeksiyonu (₺ Mrd)',
-                        data: netForecast,
-                        borderColor: '#06b6d4',
-                        borderWidth: 2.5,
-                        borderDash: [5, 5],
-                        tension: 0.3,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#06b6d4'
-                    },
-                    {
-                        label: 'Üst Güven Bandı (%95)',
-                        data: upperCI,
-                        borderColor: 'transparent',
-                        backgroundColor: 'rgba(6, 182, 212, 0.12)',
-                        fill: '+1',
-                        pointRadius: 0
-                    },
-                    {
-                        label: 'Alt Güven Bandı (%95)',
-                        data: lowerCI,
-                        borderColor: 'transparent',
-                        fill: false,
-                        pointRadius: 0
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { position: 'top', labels: { filter: (item) => !item.text.includes('Band') } },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => `${ctx.dataset.label}: ₺${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) : '--'} Mrd`
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { filter: (item) => !item.text.includes('Band') } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}: ₺${ctx.parsed.y != null ? Number(ctx.parsed.y).toFixed(2) : '--'} Mrd`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: '₺ Milyar', color: '#71717a' } },
+                            x: {
+                                grid: { color: 'rgba(255,255,255,0.05)' },
+                                ticks: {
+                                    autoSkip: true,
+                                    maxTicksLimit: 10,
+                                    maxRotation: 30,
+                                    minRotation: 0,
+                                    autoSkipPadding: 14
+                                }
+                            }
                         }
                     }
-                },
-                scales: {
-                    y: { grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: '₺ Milyar', color: '#71717a' } },
-                    x: {
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: {
-                            autoSkip: true,
-                            maxTicksLimit: 10,
-                            maxRotation: 30,
-                            minRotation: 0,
-                            autoSkipPadding: 14
-                        }
-                    }
-                }
+                });
+                window.TimeSeriesChart = timeSeriesChart;
+            } catch (chartErr) {
+                console.error('[QuantFlux] timeSeriesChart render failed:', chartErr);
             }
-        });
-        window.TimeSeriesChart = timeSeriesChart;
-
-        const trendMetaEl = document.getElementById('overviewTrendMeta');
-        if (trendMetaEl) {
-            const actTicker = (company && company.ticker) || (window.QuantData && window.QuantData.activeTicker) || '';
-            const liveOv = (window.QuantData && window.QuantData.liveOverview && window.QuantData.liveOverview[actTicker]) || null;
-            const srcShort = liveOv && liveOv.has_user_csv
-                ? 'Kullanıcı CSV + BIST'
-                : ((liveOv && liveOv.has_live_bist) ? 'BIST Canlı' : 'Yerel Veri');
-            const barInfo = (liveOv && liveOv.price_bars_count > 0) ? ` · ${liveOv.price_bars_count} İşlem Günü` : '';
-            trendMetaEl.textContent = `${chronList.length} Dönem Bilanço | Son Dönem: ${latestPeriodStr || '--'}${barInfo} | Kaynak: ${srcShort}`;
         }
     }
 
     const varCtx = toggleEmptyState('varDistContainer', 'varDistChart');
     if (varCtx) {
-        const company = window.QuantData.getActiveCompany ? window.QuantData.getActiveCompany() : null;
-        const dataList = (company && company.data) ? company.data : (window.QuantData.assets || []);
-        const latest = dataList[0] || {};
+        const latest = (chronList.length > 0 ? chronList[chronList.length - 1] : rawList[0]) || {};
 
-        const ca = Number(((latest.donen_varliklar ?? latest.currentAssets ?? 0) / 1e9).toFixed(2));
-        const fa = Number(((latest.duran_varliklar ?? latest.fixedAssets ?? 0) / 1e9).toFixed(2));
-        const stl = Number(((latest.kisa_vadeli_yuk ?? latest.shortTermLiab ?? 0) / 1e9).toFixed(2));
-        const ltl = Number(((latest.uzun_vadeli_yuk ?? latest.longTermLiab ?? 0) / 1e9).toFixed(2));
-        const eq = Number(((latest.ozkaynaklar ?? latest.equity ?? 0) / 1e9).toFixed(2));
-        const totalAktif = Math.max(0.01, ca + fa);
+        let ca = Number((safeChartNum(latest.donen_varliklar ?? latest.currentAssets, 0) / 1e9).toFixed(2));
+        let fa = Number((safeChartNum(latest.duran_varliklar ?? latest.fixedAssets, 0) / 1e9).toFixed(2));
+        const taReported = Number((safeChartNum(latest.toplam_varliklar ?? latest.totalAssets, 0) / 1e9).toFixed(2));
+        if (ca === 0 && fa === 0 && taReported > 0) {
+            // Bank / financial statements often omit current/non-current split; display total assets cleanly
+            fa = taReported;
+        }
+        const stl = Number((safeChartNum(latest.kisa_vadeli_yuk ?? latest.shortTermLiab, 0) / 1e9).toFixed(2));
+        let ltl = Number((safeChartNum(latest.uzun_vadeli_yuk ?? latest.longTermLiab, 0) / 1e9).toFixed(2));
+        const eq = Number((safeChartNum(latest.ozkaynaklar ?? latest.equity, 0) / 1e9).toFixed(2));
+        const totalLiabReported = Number((safeChartNum(latest.totalLiab ?? latest.toplam_yukumlulukler, 0) / 1e9).toFixed(2));
+        if (stl === 0 && ltl === 0 && totalLiabReported > 0) {
+            ltl = totalLiabReported;
+        }
+        const totalAktif = Math.max(0.01, ca + fa, taReported);
         const totalPasif = Math.max(0.01, stl + ltl + eq);
-
-        if (varDistChart) varDistChart.destroy();
-        varDistChart = new Chart(varCtx.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: ['Aktifler (Varlıklar)', 'Pasifler (Kaynaklar)'],
-                datasets: [
-                    {
-                        label: 'Dönen Varlıklar',
-                        data: [ca, 0],
-                        backgroundColor: '#38bdf8',
-                        borderRadius: 4,
-                        stack: 'bilanco'
-                    },
-                    {
-                        label: 'Duran Varlıklar',
-                        data: [fa, 0],
-                        backgroundColor: '#0284c7',
-                        borderRadius: 4,
-                        stack: 'bilanco'
-                    },
-                    {
-                        label: 'Kısa Vadeli Yük.',
-                        data: [0, stl],
-                        backgroundColor: '#f43f5e',
-                        borderRadius: 4,
-                        stack: 'bilanco'
-                    },
-                    {
-                        label: 'Uzun Vadeli Yük.',
-                        data: [0, ltl],
-                        backgroundColor: '#f59e0b',
-                        borderRadius: 4,
-                        stack: 'bilanco'
-                    },
-                    {
-                        label: 'Özkaynaklar',
-                        data: [0, eq],
-                        backgroundColor: '#10b981',
-                        borderRadius: 4,
-                        stack: 'bilanco'
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { boxWidth: 10, padding: 10, font: { size: 10 } }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: (ctx) => {
-                                const val = ctx.parsed.y;
-                                if (!val) return null;
-                                const denom = ctx.dataIndex === 0 ? totalAktif : totalPasif;
-                                const pct = ((val / denom) * 100).toFixed(1);
-                                return `${ctx.dataset.label}: ₺${val.toFixed(1)} Mrd (%${pct})`;
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: { stacked: true, grid: { display: false } },
-                    y: {
-                        stacked: true,
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        title: { display: true, text: '₺ Milyar', color: '#71717a' }
-                    }
-                }
-            }
-        });
-        window.VarDistChart = varDistChart;
 
         const distMetaEl = document.getElementById('overviewDistMeta');
         if (distMetaEl) {
             distMetaEl.textContent = `Son Dönem: ${latest.period || '--'} | Toplam Aktif: ₺${totalAktif.toFixed(1)} Mrd`;
+        }
+
+        if (typeof Chart !== 'undefined') {
+            try {
+                destroyChartSafely(varCtx, varDistChart);
+                varDistChart = null;
+                varDistChart = new Chart(varCtx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Aktifler (Varlıklar)', 'Pasifler (Kaynaklar)'],
+                        datasets: [
+                            {
+                                label: 'Dönen Varlıklar',
+                                data: [ca, 0],
+                                backgroundColor: '#38bdf8',
+                                borderRadius: 4,
+                                stack: 'bilanco'
+                            },
+                            {
+                                label: 'Duran Varlıklar',
+                                data: [fa, 0],
+                                backgroundColor: '#0284c7',
+                                borderRadius: 4,
+                                stack: 'bilanco'
+                            },
+                            {
+                                label: 'Kısa Vadeli Yük.',
+                                data: [0, stl],
+                                backgroundColor: '#f43f5e',
+                                borderRadius: 4,
+                                stack: 'bilanco'
+                            },
+                            {
+                                label: 'Uzun Vadeli Yük.',
+                                data: [0, ltl],
+                                backgroundColor: '#f59e0b',
+                                borderRadius: 4,
+                                stack: 'bilanco'
+                            },
+                            {
+                                label: 'Özkaynaklar',
+                                data: [0, eq],
+                                backgroundColor: '#10b981',
+                                borderRadius: 4,
+                                stack: 'bilanco'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { boxWidth: 10, padding: 10, font: { size: 10 } }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const val = safeChartNum(ctx.parsed && ctx.parsed.y, 0);
+                                        if (!val) return null;
+                                        const denom = ctx.dataIndex === 0 ? totalAktif : totalPasif;
+                                        const pct = ((val / denom) * 100).toFixed(1);
+                                        return `${ctx.dataset.label}: ₺${val.toFixed(1)} Mrd (%${pct})`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, grid: { display: false } },
+                            y: {
+                                stacked: true,
+                                grid: { color: 'rgba(255,255,255,0.05)' },
+                                title: { display: true, text: '₺ Milyar', color: '#71717a' }
+                            }
+                        }
+                    }
+                });
+                window.VarDistChart = varDistChart;
+            } catch (chartErr) {
+                console.error('[QuantFlux] varDistChart render failed:', chartErr);
+            }
         }
     }
 }
@@ -402,15 +482,26 @@ function initFundamentalCharts() {
             : [];
         
         if (periodsData.length > 0) {
-            const labels = periodsData.map(d => d.period);
-            const ca = periodsData.map(d => (((d.donen_varliklar || d.currentAssets || 0) / 1e9).toFixed(1)));
-            const fa = periodsData.map(d => (((d.duran_varliklar || d.fixedAssets || 0) / 1e9).toFixed(1)));
-            const stl = periodsData.map(d => (((d.kisa_vadeli_yuk || d.shortTermLiab || 0) / 1e9).toFixed(1)));
-            const ltl = periodsData.map(d => (((d.uzun_vadeli_yuk || d.longTermLiab || 0) / 1e9).toFixed(1)));
-            const eq = periodsData.map(d => (((d.ozkaynaklar || d.equity || 0) / 1e9).toFixed(1)));
+            const labels = periodsData.map((d, idx) => (d && d.period) ? String(d.period) : `Dönem ${idx + 1}`);
+            const ca = periodsData.map(d => Number((safeChartNum(d ? (d.donen_varliklar ?? d.currentAssets) : 0, 0) / 1e9).toFixed(1)));
+            const fa = periodsData.map((d, i) => {
+                const rawFa = Number((safeChartNum(d ? (d.duran_varliklar ?? d.fixedAssets) : 0, 0) / 1e9).toFixed(1));
+                const rawTa = Number((safeChartNum(d ? (d.toplam_varliklar ?? d.totalAssets) : 0, 0) / 1e9).toFixed(1));
+                return (ca[i] === 0 && rawFa === 0 && rawTa > 0) ? rawTa : rawFa;
+            });
+            const stl = periodsData.map(d => Number((safeChartNum(d ? (d.kisa_vadeli_yuk ?? d.shortTermLiab) : 0, 0) / 1e9).toFixed(1)));
+            const ltl = periodsData.map((d, i) => {
+                const rawLtl = Number((safeChartNum(d ? (d.uzun_vadeli_yuk ?? d.longTermLiab) : 0, 0) / 1e9).toFixed(1));
+                const rawTotL = Number((safeChartNum(d ? (d.totalLiab ?? d.toplam_yukumlulukler) : 0, 0) / 1e9).toFixed(1));
+                return (stl[i] === 0 && rawLtl === 0 && rawTotL > 0) ? rawTotL : rawLtl;
+            });
+            const eq = periodsData.map(d => Number((safeChartNum(d ? (d.ozkaynaklar ?? d.equity) : 0, 0) / 1e9).toFixed(1)));
 
-            if (fundCompChart) fundCompChart.destroy();
-            fundCompChart = new Chart(compCtx.getContext('2d'), {
+            if (typeof Chart !== 'undefined') {
+                try {
+                destroyChartSafely(compCtx, fundCompChart);
+                fundCompChart = null;
+                fundCompChart = new Chart(compCtx.getContext('2d'), {
                 type: 'bar',
                 data: {
                     labels: labels,
@@ -429,7 +520,7 @@ function initFundamentalCharts() {
                         legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
                         tooltip: {
                             callbacks: {
-                                label: (ctx) => `${ctx.dataset.label}: ₺${ctx.parsed.y} Mrd`
+                                label: (ctx) => `${ctx.dataset.label}: ₺${safeChartNum(ctx.parsed && ctx.parsed.y, 0).toFixed(1)} Mrd`
                             }
                         }
                     },
@@ -440,6 +531,10 @@ function initFundamentalCharts() {
                 }
             });
             window.FundCompChart = fundCompChart;
+                } catch (chartErr) {
+                    console.error('[QuantFlux] fundCompChart render failed:', chartErr);
+                }
+            }
         }
     }
 
@@ -449,21 +544,23 @@ function initFundamentalCharts() {
         const latest = (company && company.data && company.data[0]) ? company.data[0] : null;
 
         if (latest) {
-            const rev = Number(latest.net_satislar ?? latest.revenue ?? 0) / 1e9;
+            const rev = safeChartNum(latest.net_satislar ?? latest.revenue, 0) / 1e9;
             const costRaw = latest.satislarin_maliyeti ?? latest.costOfSales;
-            const cost = costRaw != null ? Math.abs(Number(costRaw)) / 1e9 : 0;
+            const cost = costRaw != null ? Math.abs(safeChartNum(costRaw, 0)) / 1e9 : 0;
             const gpRaw = latest.brut_kar ?? latest.grossProfit;
-            const gp = gpRaw != null ? Number(gpRaw) / 1e9 : (rev - cost);
-            const opRaw = latest.faaliyet_kari ?? latest.operatingProfit;
-            const op = opRaw != null ? Number(opRaw) / 1e9 : 0;
-            const ni = Number(latest.net_kar ?? latest.netIncome ?? 0) / 1e9;
+            const gp = gpRaw != null ? safeChartNum(gpRaw, 0) / 1e9 : (rev - cost);
+            const opRaw = latest.faaliyet_kari ?? latest.operatingProfit ?? latest.esas_faaliyet_kari;
+            const op = opRaw != null ? safeChartNum(opRaw, 0) / 1e9 : 0;
+            const ni = safeChartNum(latest.net_kar ?? latest.netIncome, 0) / 1e9;
 
             const labels = ['Hasılat', 'Satış Maliyeti (-)', 'Brüt Kâr', 'Faaliyet Kârı', 'Net Kâr'];
             const data = [rev, cost, gp, op, ni];
             const colors = ['#3b82f6', '#f43f5e', '#10b981', '#06b6d4', '#00F2FE'];
 
-            if (fundWaterfallChart) fundWaterfallChart.destroy();
-            fundWaterfallChart = new Chart(wfCtx.getContext('2d'), {
+            if (typeof Chart !== 'undefined') {
+                destroyChartSafely(wfCtx, fundWaterfallChart);
+                fundWaterfallChart = null;
+                fundWaterfallChart = new Chart(wfCtx.getContext('2d'), {
                 type: 'bar',
                 data: {
                     labels: labels,
@@ -481,7 +578,7 @@ function initFundamentalCharts() {
                         legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                label: (ctx) => `${ctx.label}: ₺${ctx.parsed.y.toFixed(1)} Mrd`
+                                label: (ctx) => `${ctx.label}: ₺${safeChartNum(ctx.parsed && ctx.parsed.y, 0).toFixed(1)} Mrd`
                             }
                         }
                     },
@@ -492,6 +589,7 @@ function initFundamentalCharts() {
                 }
             });
             window.FundWaterfallChart = fundWaterfallChart;
+            }
         }
     }
 }
@@ -551,7 +649,9 @@ function initEventStudyCharts(apiDataOverride) {
         }
     };
 
-    if (esCarChart) esCarChart.destroy();
+    if (typeof Chart === 'undefined') return;
+    destroyChartSafely(carCtx, esCarChart);
+    esCarChart = null;
     esCarChart = new Chart(carCtx.getContext('2d'), {
         type: 'line',
         data: {
@@ -642,7 +742,9 @@ function initMultiFactorCharts(regDataOverride) {
     }
     if (data.length === 0) return;
 
-    if (mfAttrChart) mfAttrChart.destroy();
+    if (typeof Chart === 'undefined') return;
+    destroyChartSafely(attrCtx, mfAttrChart);
+    mfAttrChart = null;
     mfAttrChart = new Chart(attrCtx.getContext('2d'), {
         type: 'doughnut',
         data: {
@@ -731,7 +833,9 @@ function initStressCharts(fxShock = 0, costShock = 0, rateShock = 0, revShock = 
         }
     };
 
-    if (stressMcChart) stressMcChart.destroy();
+    if (typeof Chart === 'undefined') return;
+    destroyChartSafely(mcCtx, stressMcChart);
+    stressMcChart = null;
     stressMcChart = new Chart(mcCtx.getContext('2d'), {
         type: 'line',
         data: {
@@ -945,28 +1049,28 @@ function initTimeseriesDeepChart(modelTypeOverride, horizonOverride, preferConfi
     }
 
     const renderTsPayload = (payload) => {
-        const pMetrics = payload.metrics;
+        const pMetrics = payload.metrics || {};
         const rmseEl = document.getElementById('rmseKpi');
         if (rmseEl) {
-            rmseEl.innerText = `₺${Number(pMetrics.rmse).toFixed(2)}`;
+            rmseEl.innerText = `₺${safeChartNum(pMetrics.rmse, 0).toFixed(2)}`;
             if (pMetrics.oos_rmse != null) {
                 const dirStr = pMetrics.oos_directional_accuracy_pct != null
-                    ? ` | Yön Doğruluğu: %${Number(pMetrics.oos_directional_accuracy_pct).toFixed(1)}`
+                    ? ` | Yön Doğruluğu: %${safeChartNum(pMetrics.oos_directional_accuracy_pct, 0).toFixed(1)}`
                     : '';
-                rmseEl.title = `Son ${pMetrics.oos_eval_days || 20} gün Out-of-Sample RMSE: ₺${Number(pMetrics.oos_rmse).toFixed(2)}${dirStr}`;
+                rmseEl.title = `Son ${pMetrics.oos_eval_days || 20} gün Out-of-Sample RMSE: ₺${safeChartNum(pMetrics.oos_rmse, 0).toFixed(2)}${dirStr}`;
             }
         }
         const aicEl = document.getElementById('aicKpi');
-        if (aicEl) aicEl.innerText = Number(pMetrics.aic).toFixed(1);
+        if (aicEl) aicEl.innerText = safeChartNum(pMetrics.aic, 0).toFixed(1);
         const r2El = document.getElementById('r2Kpi');
-        if (r2El) r2El.innerText = Number(pMetrics.r2).toFixed(3);
+        if (r2El) r2El.innerText = safeChartNum(pMetrics.r2, 0).toFixed(3);
         const dfEl = document.getElementById('dfKpi');
         if (dfEl) {
             const st = Boolean(pMetrics.is_stationary);
-            const pLabel = pMetrics.adf_pvalue !== undefined ? `p = ${Number(pMetrics.adf_pvalue).toFixed(3)}` : 'p < 0.01';
+            const pLabel = pMetrics.adf_pvalue !== undefined && pMetrics.adf_pvalue !== null ? `p = ${safeChartNum(pMetrics.adf_pvalue, 0.01).toFixed(3)}` : 'p < 0.01';
             dfEl.innerText = st
-                ? `ADF: ${Number(pMetrics.adf_stat).toFixed(2)} (Durağan, ${pLabel})`
-                : `ADF: ${Number(pMetrics.adf_stat).toFixed(2)} (Birim Kök)`;
+                ? `ADF: ${safeChartNum(pMetrics.adf_stat, -3.5).toFixed(2)} (Durağan, ${pLabel})`
+                : `ADF: ${safeChartNum(pMetrics.adf_stat, -1.5).toFixed(2)} (Birim Kök)`;
             dfEl.className = `kpi-value ${st ? 'text-emerald' : 'text-amber'}`;
         }
 
@@ -982,12 +1086,15 @@ function initTimeseriesDeepChart(modelTypeOverride, horizonOverride, preferConfi
 
         const allLabels = [...histLabels, ...fcLabels];
         const fullHist = [...histPrices, ...Array(nFc).fill(null)];
-        const fullFc = [...Array(nHist - 1).fill(null), lastHistP, ...fcPrices];
-        const fullUp = [...Array(nHist - 1).fill(null), lastHistP, ...fcUpper];
-        const fullLo = [...Array(nHist - 1).fill(null), lastHistP, ...fcLower];
+        const histPad = Array(Math.max(0, nHist - 1)).fill(null);
+        const fullFc = [...histPad, lastHistP, ...fcPrices];
+        const fullUp = [...histPad, lastHistP, ...fcUpper];
+        const fullLo = [...histPad, lastHistP, ...fcLower];
         const ciPctLbl = payload.ci_pct || Math.round(ciLevel * 100);
 
-        if (timeseriesDeepChart) timeseriesDeepChart.destroy();
+        if (typeof Chart === 'undefined') return;
+        destroyChartSafely(tsDeepCtx, timeseriesDeepChart);
+        timeseriesDeepChart = null;
         timeseriesDeepChart = new Chart(tsDeepCtx.getContext('2d'), {
             type: 'line',
             data: {
@@ -1122,7 +1229,9 @@ function initTimeseriesDeepChart(modelTypeOverride, horizonOverride, preferConfi
     if (typeof fetch === 'function' && !isStandaloneFile) {
         const tsLoadEl = document.getElementById('tsDeepLoading');
         if (tsLoadEl) tsLoadEl.style.display = 'flex';
-        const apiBase = (typeof window.getApiBase === 'function') ? window.getApiBase() : window.location.origin;
+        const apiBase = (typeof window.getApiBase === 'function')
+            ? window.getApiBase()
+            : (window.location.origin && window.location.origin !== 'null' ? window.location.origin : '');
         const qs = new URLSearchParams({
             model: modelType,
             horizon: String(horizon),
@@ -1215,7 +1324,9 @@ function _renderRiskDecompositionChart(decomp, ticker) {
         subtitleEl.textContent = `${ticker} vs XU100 CAPM Varyans Ayrıştırması · β=${beta}, R²=%${r2Pct} (Toplam %100)`;
     }
 
-    if (assetRiskChart) assetRiskChart.destroy();
+    if (typeof Chart === 'undefined') return;
+    destroyChartSafely(assetRiskCtx, assetRiskChart);
+    assetRiskChart = null;
     assetRiskChart = new Chart(assetRiskCtx.getContext('2d'), {
         type: 'doughnut',
         data: {
@@ -1348,7 +1459,9 @@ function _renderRiskDistributionChart(distData, df, varConf, cutoffPct) {
         }
     );
 
-    if (riskDistChart) riskDistChart.destroy();
+    if (typeof Chart === 'undefined') return;
+    destroyChartSafely(riskDistCtx, riskDistChart);
+    riskDistChart = null;
     riskDistChart = new Chart(riskDistCtx.getContext('2d'), {
         type: 'bar',
         data: { labels, datasets },
@@ -1388,7 +1501,9 @@ async function initRiskCharts() {
 
     if (!isStandaloneFile) {
         try {
-            const apiBase = window.location.origin;
+            const apiBase = (typeof window.getApiBase === 'function')
+                ? window.getApiBase()
+                : (window.location.origin && window.location.origin !== 'null' ? window.location.origin : '');
             const qs = new URLSearchParams({
                 students_t_df: String(df),
                 history_window: String(historyWindow),
@@ -1523,7 +1638,9 @@ async function initSectorClustering(ticker) {
     const isStandaloneFile = window.location.protocol === 'file:' || !window.location.origin || window.location.origin === 'null';
     if (!isStandaloneFile) {
         try {
-            const apiBase = window.location.origin;
+            const apiBase = (typeof window.getApiBase === 'function')
+                ? window.getApiBase()
+                : (window.location.origin && window.location.origin !== 'null' ? window.location.origin : '');
             const res = await fetch(`${apiBase}/api/terminal/clustering/${encodeURIComponent(ticker)}`);
             if (res.ok) {
                 clusterData = await res.json();
@@ -1612,7 +1729,7 @@ async function initSectorClustering(ticker) {
                     mode: 'markers+text',
                     name: cm.name,
                     marker: {
-                        size: group.map(p => Math.max(12, Math.min(34, Math.sqrt(p.size_market_cap) * 1.5))),
+                        size: group.map(p => Math.max(12, Math.min(34, Math.sqrt(Math.max(0, safeChartNum(p.size_market_cap, 10))) * 1.5))),
                         color: cm.color,
                         opacity: 0.85,
                         line: { color: '#ffffff', width: 1 }
@@ -1788,6 +1905,13 @@ async function initSectorClustering(ticker) {
                             (p.cluster_id === 1 ? 'score-badge-cyan' : 
                             (p.cluster_id === 2 ? 'score-badge-rose' : 'score-badge-amber'));
 
+            const roeText = (p.roe !== null && p.roe !== undefined && Number.isFinite(Number(p.roe))) ? `%${p.roe}` : 'N/A';
+            const growthText = (p.revenue_growth !== null && p.revenue_growth !== undefined && Number.isFinite(Number(p.revenue_growth))) ? `%${p.revenue_growth}` : 'N/A';
+            const debtText = (p.debt_to_equity !== null && p.debt_to_equity !== undefined && Number.isFinite(Number(p.debt_to_equity))) ? `${p.debt_to_equity}x` : 'N/A';
+            const peText = (p.pe !== null && p.pe !== undefined && Number.isFinite(Number(p.pe)) && Number(p.pe) > 0) ? `${p.pe}x` : 'N/A';
+            const crText = (p.current_ratio !== null && p.current_ratio !== undefined && Number.isFinite(Number(p.current_ratio)) && Number(p.current_ratio) > 0) ? `${p.current_ratio}x` : 'N/A';
+            const capText = (p.market_cap !== null && p.market_cap !== undefined && Number.isFinite(Number(p.market_cap))) ? `₺${p.market_cap} Mrd` : 'N/A';
+
             tr.innerHTML = `
                 <td style="font-weight: 700; font-family: monospace; color: ${isSel ? 'var(--color-cyan)' : 'var(--text-primary)'};">
                     ${chartEscapeHtml(p.ticker)} ${isSel ? '<span style="font-size:0.65rem; background:var(--color-cyan); color:#000; padding:1px 4px; border-radius:3px; margin-left:4px;">AKTİF</span>' : ''}
@@ -1795,12 +1919,12 @@ async function initSectorClustering(ticker) {
                 <td style="font-weight: 500;">${chartEscapeHtml(p.name)}</td>
                 <td style="color: var(--text-secondary); font-size: 0.8rem;">${chartEscapeHtml(p.sector)}</td>
                 <td><span class="score-badge-pill ${badgeBg}" style="font-size: 0.7rem;">${chartEscapeHtml(p.cluster_name)}</span></td>
-                <td style="font-weight: 700; color: ${p.roe >= 20 ? 'var(--color-emerald)' : 'var(--text-primary)'};">%${p.roe}</td>
-                <td style="font-weight: 600;">%${p.revenue_growth}</td>
-                <td style="font-weight: 600; color: ${p.debt_to_equity > 1.8 ? 'var(--color-rose)' : 'var(--text-secondary)'};">${p.debt_to_equity}x</td>
-                <td style="font-weight: 600; color: ${p.pe < 6 ? 'var(--color-cyan)' : 'var(--text-secondary)'};">${p.pe}x</td>
-                <td style="font-weight: 600;">${p.current_ratio}x</td>
-                <td style="font-family: monospace; font-weight: 600;">₺${p.market_cap} Mrd</td>
+                <td style="font-weight: 700; color: ${safeChartNum(p.roe, 0) >= 20 ? 'var(--color-emerald)' : 'var(--text-primary)'};">${roeText}</td>
+                <td style="font-weight: 600;">${growthText}</td>
+                <td style="font-weight: 600; color: ${safeChartNum(p.debt_to_equity, 0) > 1.8 ? 'var(--color-rose)' : 'var(--text-secondary)'};">${debtText}</td>
+                <td style="font-weight: 600; color: ${(p.pe != null && Number(p.pe) > 0 && Number(p.pe) < 6) ? 'var(--color-cyan)' : 'var(--text-secondary)'};">${peText}</td>
+                <td style="font-weight: 600;">${crText}</td>
+                <td style="font-family: monospace; font-weight: 600;">${capText}</td>
             `;
             tableBody.appendChild(tr);
         });
@@ -1939,7 +2063,9 @@ async function initTimeseriesEventStudy(ticker, quarter) {
         try {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 3500);
-            const apiBase = window.location.origin;
+            const apiBase = (typeof window.getApiBase === 'function')
+                ? window.getApiBase()
+                : (window.location.origin && window.location.origin !== 'null' ? window.location.origin : '');
             const qs = new URLSearchParams({
                 quarter: selectedQuarter,
                 event_window_half: String(reqEventHalf),
@@ -2031,52 +2157,65 @@ async function initTimeseriesEventStudy(ticker, quarter) {
     const tstatVal = document.getElementById('tsEsTstatVal');
     const pvalBadge = document.getElementById('tsEsPvalBadge');
 
+    const surpObj = data.surprise || {};
+    const econObj = data.econometrics || {};
+    const surpAmtNum = safeChartNum(surpObj.surprise_amount, 0);
+    const surpPctNum = safeChartNum(surpObj.surprise_pct, 0);
+    const sueNumVal = safeChartNum(surpObj.sue, 0);
+    const day0Num = safeChartNum(econObj.day0_reaction_pct, 0);
+    const totalCarNum = safeChartNum(econObj.total_car_pct, 0);
+    const capmBetaNum = safeChartNum(econObj.capm_beta, 1);
+    const capmR2Num = safeChartNum(econObj.capm_r2, 0);
+    const resStdNum = safeChartNum(econObj.residual_std_pct, 0);
+    const tStatNum = safeChartNum(econObj.t_stat, 0);
+    const pValNum = safeChartNum(econObj.p_value, 1);
+
     if (surpriseVal) {
-        const surpMrd = (data.surprise.surprise_amount / 1e9).toFixed(2);
-        surpriseVal.innerText = `${data.surprise.surprise_amount >= 0 ? '+' : ''}₺${surpMrd} Mrd`;
-        surpriseVal.className = `kpi-value ${data.surprise.surprise_amount >= 0 ? 'text-emerald' : 'text-rose'}`;
+        const surpMrd = (surpAmtNum / 1e9).toFixed(2);
+        surpriseVal.innerText = `${surpAmtNum >= 0 ? '+' : ''}₺${surpMrd} Mrd`;
+        surpriseVal.className = `kpi-value ${surpAmtNum >= 0 ? 'text-emerald' : 'text-rose'}`;
     }
     if (surpriseBadge) {
-        surpriseBadge.innerText = `${data.surprise.surprise_pct >= 0 ? '+' : ''}%${data.surprise.surprise_pct.toFixed(1)}`;
-        surpriseBadge.style.color = data.surprise.surprise_pct >= 0 ? 'var(--color-emerald)' : 'var(--color-rose)';
+        surpriseBadge.innerText = `${surpPctNum >= 0 ? '+' : ''}%${surpPctNum.toFixed(1)}`;
+        surpriseBadge.style.color = surpPctNum >= 0 ? 'var(--color-emerald)' : 'var(--color-rose)';
     }
     if (sueVal) {
-        sueVal.innerText = `SUE Skoru: ${data.surprise.sue >= 0 ? '+' : ''}${data.surprise.sue.toFixed(2)} σ`;
+        sueVal.innerText = `SUE Skoru: ${sueNumVal >= 0 ? '+' : ''}${sueNumVal.toFixed(2)} σ`;
     }
     if (day0Val) {
-        day0Val.innerText = `${data.econometrics.day0_reaction_pct >= 0 ? '+' : ''}%${data.econometrics.day0_reaction_pct.toFixed(2)}`;
-        day0Val.className = `kpi-value ${data.econometrics.day0_reaction_pct >= 0 ? 'text-emerald' : 'text-rose'}`;
+        day0Val.innerText = `${day0Num >= 0 ? '+' : ''}%${day0Num.toFixed(2)}`;
+        day0Val.className = `kpi-value ${day0Num >= 0 ? 'text-emerald' : 'text-rose'}`;
     }
     if (day0Sub) {
         const t0Point = data.curve.find(c => c.day === 0) || {};
-        day0Sub.innerText = `E[R]: %${(t0Point.expected_return_pct || 0).toFixed(2)} | R: %${(t0Point.actual_return_pct || 0).toFixed(2)}`;
+        day0Sub.innerText = `E[R]: %${safeChartNum(t0Point.expected_return_pct, 0).toFixed(2)} | R: %${safeChartNum(t0Point.actual_return_pct, 0).toFixed(2)}`;
     }
     if (carVal) {
-        carVal.innerText = `${data.econometrics.total_car_pct >= 0 ? '+' : ''}%${data.econometrics.total_car_pct.toFixed(2)}`;
-        carVal.className = `kpi-value ${data.econometrics.total_car_pct >= 0 ? 'text-cyan' : 'text-rose'}`;
+        carVal.innerText = `${totalCarNum >= 0 ? '+' : ''}%${totalCarNum.toFixed(2)}`;
+        carVal.className = `kpi-value ${totalCarNum >= 0 ? 'text-cyan' : 'text-rose'}`;
     }
     if (carCiVal) {
         const lastPoint = data.curve[data.curve.length - 1] || {};
-        carCiVal.innerText = `%95 GA: [%${lastPoint.ci_lower_pct || 0}, %${lastPoint.ci_upper_pct || 0}]`;
+        carCiVal.innerText = `%95 GA: [%${safeChartNum(lastPoint.ci_lower_pct, 0)}, %${safeChartNum(lastPoint.ci_upper_pct, 0)}]`;
     }
     if (betaVal) {
-        betaVal.innerText = `β: ${data.econometrics.capm_beta.toFixed(2)}`;
+        betaVal.innerText = `β: ${capmBetaNum.toFixed(2)}`;
     }
     if (r2Val) {
-        r2Val.innerText = `R²: ${data.econometrics.capm_r2.toFixed(2)} | σ_ε: %${data.econometrics.residual_std_pct.toFixed(2)}`;
+        r2Val.innerText = `R²: ${capmR2Num.toFixed(2)} | σ_ε: %${resStdNum.toFixed(2)}`;
     }
     if (signalVal) {
-        signalVal.innerText = data.econometrics.signal_text;
-        const sigColor = (data.econometrics.signal === 'STRONG_BUY' || data.econometrics.signal === 'BUY') ? 'var(--color-emerald)' :
-                         (data.econometrics.signal === 'HOLD' ? 'var(--color-amber)' : 'var(--color-rose)');
+        signalVal.innerText = econObj.signal_text || econObj.signal || 'HOLD';
+        const sigColor = (econObj.signal === 'STRONG_BUY' || econObj.signal === 'BUY') ? 'var(--color-emerald)' :
+                         (econObj.signal === 'HOLD' ? 'var(--color-amber)' : 'var(--color-rose)');
         signalVal.style.color = sigColor;
     }
     if (tstatVal) {
-        tstatVal.innerText = `t-stat: ${data.econometrics.t_stat.toFixed(2)} (p=${data.econometrics.p_value.toFixed(4)})`;
+        tstatVal.innerText = `t-stat: ${tStatNum.toFixed(2)} (p=${pValNum.toFixed(4)})`;
     }
     if (pvalBadge) {
-        pvalBadge.innerText = data.econometrics.is_statistically_significant ? 'p < 0.05 (Anlamlı)' : 'p ≥ 0.05 (Nötr)';
-        pvalBadge.style.color = data.econometrics.is_statistically_significant ? 'var(--color-emerald)' : 'var(--color-amber)';
+        pvalBadge.innerText = econObj.is_statistically_significant ? 'p < 0.05 (Anlamlı)' : 'p ≥ 0.05 (Nötr)';
+        pvalBadge.style.color = econObj.is_statistically_significant ? 'var(--color-emerald)' : 'var(--color-amber)';
     }
 
     // Render Plotly Chart
@@ -2364,7 +2503,7 @@ function initStressWaterfallChart(waterfallData) {
 
     if (waterfallData && waterfallData.labels && waterfallData.values) {
         labels = waterfallData.labels;
-        values = waterfallData.values;
+        values = waterfallData.values.map(v => safeChartNum(v, 0));
         measures = waterfallData.measures || ['absolute', 'relative', 'relative', 'relative', 'relative', 'total'];
         textFormatted = values.map(v => `${v >= 0 ? '+' : ''}₺${v.toFixed(1)}B`);
     } else {
@@ -2451,7 +2590,22 @@ window.initStressCharts = initStressCharts;
 window.initStressWaterfallChart = initStressWaterfallChart;
 window.initSectorClustering = initSectorClustering;
 
-document.addEventListener('DOMContentLoaded', initCharts);
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        const params = new URLSearchParams(window.location.search || '');
+        if ((params.get('ticker') || '').trim()) {
+            // Defer initial chart render to app.js URL ?ticker= boot handler
+            return;
+        }
+    } catch (_err) {
+        // Ignore malformed URL query
+    }
+    const activeViewEl = document.querySelector('.view-container.active');
+    if (activeViewEl && activeViewEl.id === 'view-domino') {
+        return;
+    }
+    initCharts(false);
+});
 
 
 
