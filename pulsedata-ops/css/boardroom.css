@@ -3,33 +3,37 @@
    Modular CSS — Dark, Light, Sepia themes + Print & Responsive support
    ========================================================================== */
 
-/* Sidebar Purple/Neon Badge ("3 AJAN") */
+/* Quiet single-tone micro-tag ("AI") */
 .boardroom-nav-badge {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 999px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #fff;
-    background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
-    box-shadow: 0 0 12px rgba(139, 92, 246, 0.5);
-    animation: brBadgePulse 2.6s ease-in-out infinite;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-light);
     flex-shrink: 0;
 }
 
-@keyframes brBadgePulse {
-    0%, 100% {
-        box-shadow: 0 0 8px rgba(139, 92, 246, 0.42);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 16px rgba(217, 70, 239, 0.72);
-        transform: scale(1.04);
-    }
+.nav-item.active .boardroom-nav-badge {
+    color: var(--color-cyan);
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.28);
+}
+
+[data-theme="light"] .boardroom-nav-badge {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+}
+
+[data-theme="sepia"] .boardroom-nav-badge {
+    background: #efe4ca;
+    border-color: #d9cbb0;
 }
 
 /* Main View Container */
@@ -41,15 +45,15 @@
    Layer 1: Kurul Komuta Başlığı (Command Bar)
    ========================================================================== */
 .br-command-bar {
-    padding: 18px 22px;
+    padding: 16px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 16px;
-    border: 1px solid rgba(139, 92, 246, 0.32);
-    background: linear-gradient(135deg, rgba(24, 24, 27, 0.86) 0%, rgba(46, 16, 101, 0.28) 100%);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.26);
+    gap: 14px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-glass);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .br-command-left {
@@ -79,14 +83,15 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.76rem;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: 0.04em;
-    color: #e9d5ff;
-    background: rgba(139, 92, 246, 0.22);
-    border: 1px solid rgba(167, 139, 250, 0.45);
+    color: var(--color-cyan);
+    background: var(--color-cyan-dim);
+    border: 1px solid rgba(6, 182, 212, 0.28);
 }
 
 .br-meta-strip {
@@ -124,9 +129,9 @@
 }
 
 .br-engine-pill.is-gemini {
-    border-color: rgba(192, 132, 252, 0.55);
-    background: rgba(139, 92, 246, 0.18);
-    color: #d8b4fe;
+    border-color: rgba(6, 182, 212, 0.38);
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--color-cyan);
 }
 
 .br-engine-pill.is-offline {
@@ -136,11 +141,11 @@
 }
 
 .br-engine-dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 8px currentColor;
+    box-shadow: none;
 }
 
 .br-command-controls {
@@ -150,31 +155,31 @@
     gap: 10px;
 }
 
-/* Neon Primary Convene CTA */
+/* Clean Primary Convene CTA (Single Cyan/Teal Accent) */
 .br-convene-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 11px 20px;
-    border-radius: 10px;
-    border: 1px solid rgba(192, 132, 252, 0.65);
-    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 52%, #06b6d4 100%);
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    background: #0891b2;
     color: #ffffff;
     font-family: var(--font-main);
-    font-size: 0.86rem;
-    font-weight: 800;
-    letter-spacing: 0.01em;
+    font-size: 0.84rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
     cursor: pointer;
-    box-shadow: 0 0 22px rgba(139, 92, 246, 0.42), 0 6px 18px rgba(0, 0, 0, 0.3);
-    transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: background-color 0.16s ease, transform 0.16s ease, filter 0.16s ease;
     white-space: nowrap;
 }
 
 .br-convene-btn:hover:not(:disabled) {
     transform: translateY(-1px);
-    filter: brightness(1.08);
-    box-shadow: 0 0 28px rgba(168, 85, 247, 0.62), 0 8px 22px rgba(0, 0, 0, 0.34);
+    background: #06b6d4;
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.2);
 }
 
 .br-convene-btn:disabled {
@@ -226,9 +231,9 @@
 }
 
 .br-speed-btn.active {
-    background: rgba(139, 92, 246, 0.28);
-    color: #ede9fe;
-    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.45);
+    background: var(--color-cyan-dim);
+    color: var(--color-cyan);
+    box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.35);
 }
 
 .br-replay-btn {
@@ -293,48 +298,48 @@
     transition: opacity 0.3s ease;
 }
 
-/* Bull Card (Left — Emerald Neon) */
+/* Bull Card (Left — Financial Bullish Direction) */
 .br-agent-card.is-bull {
-    border: 1px solid rgba(16, 185, 129, 0.32);
-    background: linear-gradient(160deg, rgba(16, 185, 129, 0.1) 0%, rgba(24, 24, 27, 0.85) 65%);
+    border: 1px solid rgba(16, 185, 129, 0.22);
+    background: var(--bg-glass);
 }
 
-/* Chief Card (Center — Glass & Gold/Purple) */
+/* Chief Card (Center — Neutral Slate + Primary Cyan Accent) */
 .br-agent-card.is-chief {
-    border: 1px solid rgba(168, 85, 247, 0.38);
-    background: linear-gradient(165deg, rgba(139, 92, 246, 0.14) 0%, rgba(24, 24, 27, 0.88) 55%, rgba(245, 158, 11, 0.08) 100%);
+    border: 1px solid rgba(6, 182, 212, 0.28);
+    background: var(--bg-glass);
 }
 
-/* Bear Card (Right — Crimson/Orange Neon) */
+/* Bear Card (Right — Financial Bearish Direction) */
 .br-agent-card.is-bear {
-    border: 1px solid rgba(244, 63, 94, 0.34);
-    background: linear-gradient(160deg, rgba(244, 63, 94, 0.11) 0%, rgba(24, 24, 27, 0.85) 65%);
+    border: 1px solid rgba(244, 63, 94, 0.22);
+    background: var(--bg-glass);
 }
 
 /* Active Speaking Spotlight & Dimming */
 .br-agent-card.is-dimmed {
-    opacity: 0.56;
-    transform: scale(0.985);
+    opacity: 0.62;
+    transform: scale(0.99);
 }
 
 .br-agent-card.is-speaking {
     opacity: 1;
-    transform: translateY(-3px);
+    transform: translateY(-2px);
 }
 
 .br-agent-card.is-bull.is-speaking {
-    border-color: #34d399;
-    animation: brPulseEmerald 1.6s ease-in-out infinite;
+    border-color: rgba(16, 185, 129, 0.65);
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
 }
 
 .br-agent-card.is-bear.is-speaking {
-    border-color: #fb7185;
-    animation: brPulseCrimson 1.6s ease-in-out infinite;
+    border-color: rgba(244, 63, 94, 0.65);
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.35);
 }
 
 .br-agent-card.is-chief.is-speaking {
-    border-color: #c084fc;
-    animation: brPulseViolet 1.6s ease-in-out infinite;
+    border-color: rgba(6, 182, 212, 0.68);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35);
 }
 
 @keyframes brPulseEmerald {
@@ -384,9 +389,9 @@
 }
 
 .br-agent-card.is-chief .br-agent-avatar {
-    background: rgba(139, 92, 246, 0.2);
-    border-color: rgba(251, 191, 36, 0.45);
-    color: #fbbf24;
+    background: var(--color-cyan-dim);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--color-cyan);
 }
 
 .br-agent-card.is-bear .br-agent-avatar {
@@ -410,7 +415,7 @@
 }
 
 .br-agent-card.is-bull .br-agent-role-tag { color: #34d399; }
-.br-agent-card.is-chief .br-agent-role-tag { color: #e9d5ff; }
+.br-agent-card.is-chief .br-agent-role-tag { color: var(--color-cyan); }
 .br-agent-card.is-bear .br-agent-role-tag { color: #fb7185; }
 
 .br-agent-name {
@@ -445,7 +450,7 @@
 }
 
 .br-agent-card.is-bull .br-eq-bar { background: #34d399; }
-.br-agent-card.is-chief .br-eq-bar { background: linear-gradient(180deg, #fbbf24 0%, #c084fc 100%); }
+.br-agent-card.is-chief .br-eq-bar { background: var(--color-cyan); }
 .br-agent-card.is-bear .br-eq-bar { background: linear-gradient(180deg, #fb923c 0%, #f43f5e 100%); }
 
 .br-agent-card.is-speaking .br-eq-bar {
@@ -514,12 +519,12 @@
 
 .br-meter-fill.is-bull {
     background: linear-gradient(90deg, #059669 0%, #34d399 100%);
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
+    box-shadow: none;
 }
 
 .br-meter-fill.is-bear {
-    background: linear-gradient(90deg, #f97316 0%, #f43f5e 100%);
-    box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+    background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+    box-shadow: none;
 }
 
 .br-agent-footer {
@@ -602,19 +607,19 @@
 
 .br-gauge-needle-line {
     stroke: #f8fafc;
-    stroke-width: 4;
+    stroke-width: 3.5;
     stroke-linecap: round;
-    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.85));
+    filter: none;
 }
 
 .br-gauge-hub-outer {
-    fill: #18181b;
-    stroke: #c084fc;
-    stroke-width: 3;
+    fill: var(--bg-panel);
+    stroke: var(--color-cyan);
+    stroke-width: 2.5;
 }
 
 .br-gauge-hub-inner {
-    fill: #fbbf24;
+    fill: var(--color-cyan);
 }
 
 .br-gauge-readout {
@@ -651,16 +656,16 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 5px 13px;
+    padding: 4px 12px;
     border-radius: 999px;
     font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    border: 1px solid rgba(168, 85, 247, 0.45);
-    background: rgba(139, 92, 246, 0.16);
-    color: #e9d5ff;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    background: var(--color-cyan-dim);
+    color: var(--color-cyan);
     text-align: center;
-    transition: all 0.3s ease;
+    transition: all 0.25s ease;
 }
 
 .br-verdict-pill.is-positive {
@@ -729,9 +734,9 @@
 }
 
 .br-round-step.is-active {
-    color: #e9d5ff;
-    background: rgba(139, 92, 246, 0.24);
-    border-color: rgba(192, 132, 252, 0.55);
+    color: var(--color-cyan);
+    background: var(--color-cyan-dim);
+    border-color: rgba(6, 182, 212, 0.4);
 }
 
 .br-round-step.is-done {
@@ -753,10 +758,10 @@
     justify-content: center;
     text-align: center;
     gap: 10px;
-    padding: 34px 20px;
+    padding: 32px 20px;
     border-radius: 12px;
-    border: 1px dashed rgba(168, 85, 247, 0.35);
-    background: rgba(139, 92, 246, 0.05);
+    border: 1px dashed var(--border-light);
+    background: rgba(255, 255, 255, 0.015);
 }
 
 .br-empty-state h3 {
@@ -797,7 +802,7 @@
 }
 
 .br-turn-card.is-chief {
-    border-left-color: #c084fc;
+    border-left-color: var(--color-cyan);
     border-color: rgba(192, 132, 252, 0.32);
     border-left-width: 4px;
     background: linear-gradient(90deg, rgba(139, 92, 246, 0.13) 0%, rgba(245, 158, 11, 0.05) 55%, rgba(9, 9, 11, 0.48) 100%);
@@ -1040,8 +1045,8 @@
 }
 
 .br-evalops-seal:hover {
-    border-color: #34d399;
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.26);
+    border-color: rgba(52, 211, 153, 0.72);
+    box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.4);
     transform: translateY(-1px);
 }
 
@@ -1149,15 +1154,15 @@
    LIGHT THEME OVERRIDES (High Contrast)
    ========================================================================== */
 [data-theme="light"] .br-command-bar {
-    background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%);
-    border-color: rgba(124, 58, 237, 0.32);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    background: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 [data-theme="light"] .br-ticker-pill {
-    background: rgba(124, 58, 237, 0.12);
-    border-color: rgba(124, 58, 237, 0.36);
-    color: #5b21b6;
+    background: rgba(8, 145, 178, 0.1);
+    border-color: rgba(8, 145, 178, 0.28);
+    color: #0e7490;
 }
 
 [data-theme="light"] .br-meta-chip {
@@ -1173,9 +1178,9 @@
 }
 
 [data-theme="light"] .br-engine-pill.is-gemini {
-    background: rgba(124, 58, 237, 0.12);
-    border-color: rgba(124, 58, 237, 0.4);
-    color: #6d28d9;
+    background: rgba(8, 145, 178, 0.1);
+    border-color: rgba(8, 145, 178, 0.34);
+    color: #0e7490;
 }
 
 [data-theme="light"] .br-engine-pill.is-offline {
@@ -1194,35 +1199,35 @@
 }
 
 [data-theme="light"] .br-speed-btn.active {
-    background: #7c3aed;
+    background: #0891b2;
     color: #ffffff;
     box-shadow: none;
 }
 
 [data-theme="light"] .br-replay-btn {
-    background: rgba(2, 132, 199, 0.1);
-    border-color: rgba(2, 132, 199, 0.4);
-    color: #0369a1;
+    background: rgba(8, 145, 178, 0.09);
+    border-color: rgba(8, 145, 178, 0.35);
+    color: #0e7490;
 }
 
 [data-theme="light"] .br-agent-card.is-bull {
-    background: linear-gradient(160deg, #ecfdf5 0%, #ffffff 70%);
-    border-color: rgba(5, 150, 105, 0.36);
+    background: #ffffff;
+    border-color: rgba(5, 150, 105, 0.32);
 }
 
 [data-theme="light"] .br-agent-card.is-chief {
-    background: linear-gradient(165deg, #f5f3ff 0%, #ffffff 60%, #fffbeb 100%);
-    border-color: rgba(124, 58, 237, 0.36);
+    background: #ffffff;
+    border-color: rgba(8, 145, 178, 0.34);
 }
 
 [data-theme="light"] .br-agent-card.is-bear {
-    background: linear-gradient(160deg, #fff1f2 0%, #ffffff 70%);
-    border-color: rgba(225, 29, 72, 0.34);
+    background: #ffffff;
+    border-color: rgba(225, 29, 72, 0.3);
 }
 
 [data-theme="light"] .br-agent-card.is-bull .br-agent-role-tag,
 [data-theme="light"] .br-agent-card.is-bull .br-meter-value { color: #047857; }
-[data-theme="light"] .br-agent-card.is-chief .br-agent-role-tag { color: #6d28d9; }
+[data-theme="light"] .br-agent-card.is-chief .br-agent-role-tag { color: #0e7490; }
 [data-theme="light"] .br-agent-card.is-bear .br-agent-role-tag,
 [data-theme="light"] .br-agent-card.is-bear .br-meter-value { color: #be123c; }
 
@@ -1253,12 +1258,12 @@
 
 [data-theme="light"] .br-gauge-hub-outer {
     fill: #ffffff;
-    stroke: #7c3aed;
+    stroke: #0891b2;
 }
 
 [data-theme="light"] .br-verdict-pill {
-    background: rgba(124, 58, 237, 0.12);
-    color: #5b21b6;
+    background: rgba(8, 145, 178, 0.1);
+    color: #0e7490;
 }
 [data-theme="light"] .br-verdict-pill.is-positive { background: #d1fae5; color: #065f46; }
 [data-theme="light"] .br-verdict-pill.is-balanced { background: #fef3c7; color: #92400e; }
@@ -1271,7 +1276,7 @@
     background: linear-gradient(90deg, rgba(244, 63, 94, 0.08) 0%, #ffffff 45%);
 }
 [data-theme="light"] .br-turn-card.is-chief {
-    background: linear-gradient(90deg, rgba(139, 92, 246, 0.1) 0%, #ffffff 60%);
+    background: linear-gradient(90deg, rgba(8, 145, 178, 0.08) 0%, #ffffff 60%);
 }
 
 [data-theme="light"] .br-turn-phase-tag {
@@ -1281,7 +1286,7 @@
 
 [data-theme="light"] .br-turn-card.is-bull .br-turn-agent-badge { background: #d1fae5; color: #065f46; }
 [data-theme="light"] .br-turn-card.is-bear .br-turn-agent-badge { background: #ffe4e6; color: #9f1239; }
-[data-theme="light"] .br-turn-card.is-chief .br-turn-agent-badge { background: #ede9fe; color: #5b21b6; }
+[data-theme="light"] .br-turn-card.is-chief .br-turn-agent-badge { background: rgba(8, 145, 178, 0.12); color: #0e7490; }
 
 [data-theme="light"] .br-evidence-pill.tone-positive { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
 [data-theme="light"] .br-evidence-pill.tone-negative { background: #ffe4e6; color: #9f1239; border-color: #fda4af; }
@@ -1317,15 +1322,15 @@
    SEPIA THEME OVERRIDES (Warm Paper High Contrast)
    ========================================================================== */
 [data-theme="sepia"] .br-command-bar {
-    background: linear-gradient(135deg, #fdf6e3 0%, #f3e8d2 100%);
-    border-color: #bfa982;
-    box-shadow: 0 8px 22px rgba(76, 58, 33, 0.09);
+    background: #faf3e2;
+    border-color: #d9cbb0;
+    box-shadow: 0 1px 3px rgba(76, 58, 33, 0.06);
 }
 
 [data-theme="sepia"] .br-ticker-pill {
-    background: rgba(124, 58, 237, 0.14);
-    border-color: rgba(124, 58, 237, 0.36);
-    color: #5b21b6;
+    background: rgba(15, 118, 110, 0.12);
+    border-color: rgba(15, 118, 110, 0.34);
+    color: #0f766e;
 }
 
 [data-theme="sepia"] .br-meta-chip {
@@ -1341,9 +1346,9 @@
 }
 
 [data-theme="sepia"] .br-engine-pill.is-gemini {
-    background: rgba(109, 40, 217, 0.12);
-    border-color: rgba(109, 40, 217, 0.38);
-    color: #5b21b6;
+    background: rgba(15, 118, 110, 0.12);
+    border-color: rgba(15, 118, 110, 0.36);
+    color: #0f766e;
 }
 
 [data-theme="sepia"] .br-speed-group {
@@ -1356,34 +1361,34 @@
 }
 
 [data-theme="sepia"] .br-speed-btn.active {
-    background: #7c3aed;
-    color: #ffffff;
+    background: #0f766e;
+    color: #fdf6e3;
 }
 
 [data-theme="sepia"] .br-replay-btn {
-    background: rgba(146, 64, 14, 0.12);
-    border-color: rgba(146, 64, 14, 0.42);
-    color: #7c2d12;
+    background: rgba(15, 118, 110, 0.1);
+    border-color: rgba(15, 118, 110, 0.36);
+    color: #0f766e;
 }
 
 [data-theme="sepia"] .br-agent-card.is-bull {
-    background: linear-gradient(160deg, #e7f3ea 0%, #fbf3df 75%);
+    background: #faf3e2;
     border-color: #6b9e78;
 }
 
 [data-theme="sepia"] .br-agent-card.is-chief {
-    background: linear-gradient(165deg, #f1e9f8 0%, #fbf3df 65%, #f6ebd1 100%);
-    border-color: #a188c7;
+    background: #faf3e2;
+    border-color: rgba(15, 118, 110, 0.38);
 }
 
 [data-theme="sepia"] .br-agent-card.is-bear {
-    background: linear-gradient(160deg, #f8e5e5 0%, #fbf3df 75%);
+    background: #faf3e2;
     border-color: #c77c82;
 }
 
 [data-theme="sepia"] .br-agent-card.is-bull .br-agent-role-tag,
 [data-theme="sepia"] .br-agent-card.is-bull .br-meter-value { color: #065f46; }
-[data-theme="sepia"] .br-agent-card.is-chief .br-agent-role-tag { color: #5b21b6; }
+[data-theme="sepia"] .br-agent-card.is-chief .br-agent-role-tag { color: #0f766e; }
 [data-theme="sepia"] .br-agent-card.is-bear .br-agent-role-tag,
 [data-theme="sepia"] .br-agent-card.is-bear .br-meter-value { color: #9f1239; }
 
@@ -1494,8 +1499,8 @@
     display: flex;
     flex-direction: column;
     gap: 11px;
-    border: 1px solid rgba(139, 92, 246, 0.28);
-    background: linear-gradient(135deg, rgba(24, 24, 27, 0.8) 0%, rgba(15, 23, 42, 0.72) 100%);
+    border: 1px solid var(--border-light);
+    background: var(--bg-glass);
 }
 
 .br-agenda-form {
@@ -1515,22 +1520,22 @@
 .br-agenda-input-icon {
     position: absolute;
     left: 12px;
-    color: #c084fc;
+    color: var(--color-cyan);
     font-size: 0.88rem;
     pointer-events: none;
 }
 
 .br-agenda-input {
     width: 100%;
-    padding: 10px 14px 10px 36px;
-    border-radius: 9px;
-    border: 1px solid rgba(168, 85, 247, 0.36);
-    background: rgba(9, 9, 11, 0.62);
+    padding: 9px 14px 9px 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-panel);
     color: var(--text-primary);
     font-family: var(--font-main);
     font-size: 0.82rem;
     outline: none;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .br-agenda-input::placeholder {
@@ -1538,8 +1543,8 @@
 }
 
 .br-agenda-input:focus {
-    border-color: #c084fc;
-    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
+    border-color: var(--color-cyan);
+    box-shadow: 0 0 0 2px var(--color-cyan-dim);
 }
 
 .br-agenda-submit-btn {
@@ -1547,23 +1552,23 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 10px 16px;
-    border-radius: 9px;
-    border: 1px solid rgba(192, 132, 252, 0.55);
-    background: linear-gradient(135deg, rgba(124, 58, 237, 0.9) 0%, rgba(168, 85, 247, 0.88) 100%);
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    background: #0891b2;
     color: #ffffff;
     font-family: var(--font-main);
     font-size: 0.79rem;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
-    transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    transition: background-color 0.16s ease, transform 0.16s ease;
     white-space: nowrap;
 }
 
 .br-agenda-submit-btn:hover:not(:disabled) {
-    filter: brightness(1.08);
+    background: #06b6d4;
     transform: translateY(-1px);
-    box-shadow: 0 0 18px rgba(168, 85, 247, 0.42);
+    box-shadow: none;
 }
 
 .br-agenda-submit-btn:disabled {
@@ -1604,16 +1609,16 @@
 
 .br-agenda-chip:hover {
     color: var(--text-primary);
-    border-color: rgba(192, 132, 252, 0.52);
-    background: rgba(139, 92, 246, 0.16);
+    border-color: rgba(6, 182, 212, 0.42);
+    background: var(--color-cyan-dim);
     transform: translateY(-1px);
 }
 
 .br-agenda-chip.active {
-    color: #f3e8ff;
-    border-color: rgba(192, 132, 252, 0.72);
-    background: rgba(139, 92, 246, 0.28);
-    box-shadow: 0 0 12px rgba(139, 92, 246, 0.3);
+    color: var(--color-cyan);
+    border-color: rgba(6, 182, 212, 0.55);
+    background: var(--color-cyan-dim);
+    box-shadow: none;
 }
 
 .br-agenda-chip.is-shock:hover,
@@ -1694,23 +1699,23 @@
 
 /* Cross-Link Button Inside Domino Decision Card */
 .domino-dc-btn-boardroom {
-    border: 1px solid rgba(168, 85, 247, 0.62);
-    background: linear-gradient(135deg, rgba(124, 58, 237, 0.28) 0%, rgba(217, 70, 239, 0.22) 100%);
-    color: #f3e8ff;
-    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.24);
+    border: 1px solid var(--border-light);
+    background: var(--bg-panel-hover);
+    color: var(--text-primary);
+    box-shadow: none;
 }
 
 .domino-dc-btn-boardroom:hover {
-    background: linear-gradient(135deg, #7c3aed 0%, #c026d3 100%);
-    border-color: #e879f9;
-    color: #ffffff;
+    background: var(--color-cyan-dim);
+    border-color: rgba(6, 182, 212, 0.45);
+    color: var(--color-cyan);
     transform: translateY(-1px);
 }
 
 /* Light & Sepia Overrides for Agenda Bar, Shift Badge, Export & Domino Cross-Link */
 [data-theme="light"] .br-agenda-bar {
-    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-    border-color: rgba(124, 58, 237, 0.28);
+    background: #ffffff;
+    border-color: #e2e8f0;
 }
 
 [data-theme="light"] .br-agenda-input {
@@ -1726,8 +1731,8 @@
 }
 
 [data-theme="light"] .br-agenda-chip.active {
-    background: #7c3aed;
-    border-color: #6d28d9;
+    background: #0891b2;
+    border-color: #0e7490;
     color: #ffffff;
 }
 
@@ -1760,20 +1765,21 @@
 }
 
 [data-theme="light"] .domino-dc-btn-boardroom {
-    background: rgba(124, 58, 237, 0.12);
-    border-color: rgba(124, 58, 237, 0.45);
-    color: #5b21b6;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
     box-shadow: none;
 }
 
 [data-theme="light"] .domino-dc-btn-boardroom:hover {
-    background: #7c3aed;
+    background: #0891b2;
+    border-color: #0891b2;
     color: #ffffff;
 }
 
 [data-theme="sepia"] .br-agenda-bar {
-    background: linear-gradient(135deg, #fdf6e3 0%, #f4ecd8 100%);
-    border-color: #bfa982;
+    background: #faf3e2;
+    border-color: #d9cbb0;
 }
 
 [data-theme="sepia"] .br-agenda-input {
@@ -1789,9 +1795,9 @@
 }
 
 [data-theme="sepia"] .br-agenda-chip.active {
-    background: #7c3aed;
-    border-color: #6d28d9;
-    color: #ffffff;
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fdf6e3;
 }
 
 [data-theme="sepia"] .br-agenda-chip.is-shock.active {
@@ -1819,15 +1825,16 @@
 }
 
 [data-theme="sepia"] .domino-dc-btn-boardroom {
-    background: rgba(109, 40, 217, 0.13);
-    border-color: rgba(109, 40, 217, 0.42);
-    color: #5b21b6;
+    background: #eee5cd;
+    border-color: #d3c2a1;
+    color: #4c3a21;
     box-shadow: none;
 }
 
 [data-theme="sepia"] .domino-dc-btn-boardroom:hover {
-    background: #6d28d9;
-    color: #ffffff;
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fdf6e3;
 }
 
 /* ==========================================================================

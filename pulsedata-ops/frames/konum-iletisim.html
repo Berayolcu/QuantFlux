@@ -3,65 +3,166 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QuantFlux Konum & İletişim Çerçevesi</title>
+    <title>QuantFlux Konum &amp; İletişim</title>
     <style>
+        :root {
+            --bg: #0a0c10;
+            --map-bg: radial-gradient(circle at 60% 45%, rgba(6, 182, 212, 0.14), rgba(17, 20, 27, 0.96));
+            --card-bg: rgba(255, 255, 255, 0.035);
+            --text: #f1f5f9;
+            --text-sub: #94a3b8;
+            --border: rgba(255, 255, 255, 0.09);
+            --map-border: rgba(6, 182, 212, 0.28);
+            --grid-line: rgba(255, 255, 255, 0.07);
+            --cyan: #06b6d4;
+            --emerald: #10b981;
+            --emerald-bg: rgba(16, 185, 129, 0.14);
+            --emerald-border: rgba(16, 185, 129, 0.38);
+        }
+        [data-theme="light"] {
+            --bg: #f6f8fb;
+            --map-bg: radial-gradient(circle at 60% 45%, rgba(8, 145, 178, 0.1), #ffffff);
+            --card-bg: #f8fafc;
+            --text: #0f172a;
+            --text-sub: #475569;
+            --border: #e2e8f0;
+            --map-border: #cbd5e1;
+            --grid-line: rgba(15, 23, 42, 0.07);
+            --cyan: #0891b2;
+            --emerald: #047857;
+            --emerald-bg: rgba(16, 185, 129, 0.11);
+            --emerald-border: rgba(4, 120, 87, 0.32);
+        }
+        [data-theme="sepia"] {
+            --bg: #f4ecd8;
+            --map-bg: radial-gradient(circle at 60% 45%, rgba(15, 118, 110, 0.1), #faf3e2);
+            --card-bg: #f4ecd8;
+            --text: #3b2d1d;
+            --text-sub: #6b553b;
+            --border: #d9cbb0;
+            --map-border: #cbbda0;
+            --grid-line: rgba(76, 58, 33, 0.09);
+            --cyan: #0f766e;
+            --emerald: #065f46;
+            --emerald-bg: rgba(6, 95, 70, 0.11);
+            --emerald-border: rgba(6, 95, 70, 0.3);
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #0b0e14;
-            color: #f4f4f5;
-            padding: 16px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 14px;
             font-size: 13px;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
         .map-box {
-            background: radial-gradient(circle at 60% 45%, rgba(6,182,212,0.18), rgba(9,9,11,0.95));
-            border: 1px solid rgba(6,182,212,0.3);
+            background: var(--map-bg);
+            border: 1px solid var(--map-border);
             border-radius: 10px;
-            padding: 16px;
+            padding: 14px;
             position: relative;
             overflow: hidden;
         }
         .pin {
-            display: inline-flex; align-items: center; gap: 8px;
-            background: rgba(16,185,129,0.18); border: 1px solid #10b981;
-            color: #10b981; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            color: var(--emerald);
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 11.5px;
         }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+        .svg-label { fill: var(--text); font-size: 12px; font-weight: 700; }
+        .svg-sub { fill: var(--text-sub); font-size: 10px; }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
         .info-card {
-            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 8px; padding: 10px 12px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 11px;
         }
-        .lbl { font-size: 11px; color: #a1a1aa; text-transform: uppercase; }
-        .val { font-size: 13px; font-weight: 600; margin-top: 2px; color: #f4f4f5; }
+        .lbl {
+            font-size: 10.5px;
+            color: var(--text-sub);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            font-weight: 600;
+        }
+        .val {
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-top: 2px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
     </style>
 </head>
-<body>
+<body data-theme="dark">
     <div class="map-box">
-        <span class="pin">📍 İstanbul Finans Merkezi · Ümraniye / İstanbul</span>
-        <svg viewBox="0 0 600 150" style="width:100%; height:130px; margin-top:12px; display:block;">
+        <span class="pin">● İstanbul Finans Merkezi · Ümraniye / İstanbul</span>
+        <svg viewBox="0 0 600 135" style="width:100%; height:118px; margin-top:10px; display:block;" role="img" aria-label="QuantFlux Konum Haritası">
             <defs>
                 <pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse">
-                    <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+                    <path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--grid-line)" stroke-width="1"/>
                 </pattern>
             </defs>
-            <rect width="600" height="150" fill="url(#g)" rx="8"/>
-            <path d="M 20 115 Q 150 40, 300 75 T 580 45" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="6 4"/>
-            <path d="M 100 140 L 300 75 L 470 130" fill="none" stroke="rgba(99,102,241,0.5)" stroke-width="2"/>
-            <circle cx="300" cy="75" r="18" fill="rgba(6,182,212,0.2)"/>
-            <circle cx="300" cy="75" r="7" fill="#06b6d4"/>
-            <text x="316" y="79" fill="#f4f4f5" font-size="12" font-weight="bold">QuantFlux Araştırma Laboratuvarı</text>
-            <text x="316" y="95" fill="#a1a1aa" font-size="10">41.0082° N, 29.1078° E</text>
+            <rect width="600" height="135" fill="url(#g)" rx="8"/>
+            <path d="M 20 105 Q 150 36, 300 68 T 580 40" fill="none" stroke="var(--cyan)" stroke-width="2.2" stroke-dasharray="6 4"/>
+            <path d="M 100 128 L 300 68 L 470 118" fill="none" stroke="rgba(99, 102, 241, 0.45)" stroke-width="1.8"/>
+            <circle cx="300" cy="68" r="16" fill="rgba(6, 182, 212, 0.16)"/>
+            <circle cx="300" cy="68" r="6" fill="var(--cyan)"/>
+            <text x="316" y="71" class="svg-label">QuantFlux Araştırma Laboratuvarı</text>
+            <text x="316" y="86" class="svg-sub">41.0082° N, 29.1078° E</text>
         </svg>
         <div class="info-grid">
             <div class="info-card">
-                <div class="lbl">E-Posta & Akademik İletişim</div>
+                <div class="lbl">E-Posta &amp; Kurumsal İletişim</div>
                 <div class="val">quantflux@berayolcu.edu.tr</div>
             </div>
             <div class="info-card">
-                <div class="lbl">Piyasa & Destek Saatleri</div>
+                <div class="lbl">Piyasa &amp; Destek Saatleri</div>
                 <div class="val">Hafta İçi 09:00 – 18:30 (TRT)</div>
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            function applyTheme(theme) {
+                var t = (theme === 'light' || theme === 'sepia') ? theme : 'dark';
+                document.body.setAttribute('data-theme', t);
+            }
+            function readInitialTheme() {
+                try {
+                    var parentTheme = window.parent && window.parent.document && window.parent.document.body
+                        ? window.parent.document.body.getAttribute('data-theme')
+                        : null;
+                    if (parentTheme) return parentTheme;
+                } catch (_e) {}
+                try {
+                    return localStorage.getItem('quantflux_theme') || 'dark';
+                } catch (_e) {
+                    return 'dark';
+                }
+            }
+            applyTheme(readInitialTheme());
+            window.addEventListener('message', function (e) {
+                if (e.data && e.data.type === 'quantflux-theme') applyTheme(e.data.theme);
+            });
+            window.addEventListener('storage', function (e) {
+                if (e.key === 'quantflux_theme') applyTheme(e.newValue);
+            });
+        })();
+    </script>
 </body>
 </html>

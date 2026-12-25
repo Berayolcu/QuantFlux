@@ -55,46 +55,46 @@
         return 'dark';
     }
 
-    // Theme-tuned canvas palettes (calibrated for legibility & refined fintech aesthetic)
+    // Theme-tuned canvas palettes (calibrated for quiet institutional FinTech texture)
     const THEME_PALETTES = {
         dark: {
-            nodes: ['6, 182, 212', '16, 185, 129', '129, 140, 248'],
-            nodeAlpha: 0.48,
-            nodeGlowAlpha: 0.16,
+            nodes: ['6, 182, 212', '148, 163, 184', '56, 189, 248'],
+            nodeAlpha: 0.2,
+            nodeGlowAlpha: 0,
             linkColor: '6, 182, 212',
-            linkAlpha: 0.14,
+            linkAlpha: 0.05,
             cursorLinkColor: '34, 211, 238',
-            cursorLinkAlpha: 0.36,
+            cursorLinkAlpha: 0.14,
             cursorNodeColor: '34, 211, 238',
             ripplePrimary: '34, 211, 238',
-            rippleSecondary: '16, 185, 129',
-            rippleAlpha: 0.42
+            rippleSecondary: '148, 163, 184',
+            rippleAlpha: 0.16
         },
         light: {
-            nodes: ['8, 145, 178', '5, 150, 105', '79, 70, 229'],
-            nodeAlpha: 0.36,
-            nodeGlowAlpha: 0.08,
+            nodes: ['8, 145, 178', '100, 116, 139', '14, 116, 144'],
+            nodeAlpha: 0.16,
+            nodeGlowAlpha: 0,
             linkColor: '14, 116, 144',
-            linkAlpha: 0.11,
+            linkAlpha: 0.045,
             cursorLinkColor: '8, 145, 178',
-            cursorLinkAlpha: 0.28,
+            cursorLinkAlpha: 0.12,
             cursorNodeColor: '8, 145, 178',
             ripplePrimary: '8, 145, 178',
-            rippleSecondary: '79, 70, 229',
-            rippleAlpha: 0.3
+            rippleSecondary: '100, 116, 139',
+            rippleAlpha: 0.14
         },
         sepia: {
-            nodes: ['15, 118, 110', '180, 118, 42', '133, 77, 14'],
-            nodeAlpha: 0.38,
-            nodeGlowAlpha: 0.09,
+            nodes: ['15, 118, 110', '146, 114, 72', '15, 95, 115'],
+            nodeAlpha: 0.18,
+            nodeGlowAlpha: 0,
             linkColor: '120, 88, 48',
-            linkAlpha: 0.12,
+            linkAlpha: 0.05,
             cursorLinkColor: '15, 118, 110',
-            cursorLinkAlpha: 0.28,
-            cursorNodeColor: '180, 118, 42',
+            cursorLinkAlpha: 0.12,
+            cursorNodeColor: '15, 118, 110',
             ripplePrimary: '15, 118, 110',
-            rippleSecondary: '180, 118, 42',
-            rippleAlpha: 0.32
+            rippleSecondary: '146, 114, 72',
+            rippleAlpha: 0.14
         }
     };
 
@@ -146,8 +146,8 @@
         const MOUSE_LINK_RADIUS_SQ = MOUSE_LINK_RADIUS * MOUSE_LINK_RADIUS;
 
         function computeParticleCount(w, h) {
-            const areaCount = Math.floor((w * h) / 18500);
-            return Math.max(36, Math.min(88, areaCount));
+            const areaCount = Math.floor((w * h) / 34000);
+            return Math.max(18, Math.min(42, areaCount));
         }
 
         function createParticle(w, h) {
@@ -831,7 +831,6 @@
                 btn.innerHTML =
                     `<span class="qf-ticker-sym">${fxEscapeHtml(item.sym)}</span>` +
                     `<span class="qf-ticker-price">${fxEscapeHtml(formatPrice(item))}</span>` +
-                    buildSparklineSvg(item.spark, item.change) +
                     `<span class="qf-ticker-chg ${changeClass(item.change)}">${fxEscapeHtml(formatChange(item.change))}</span>`;
 
                 btn.addEventListener('click', () => handleTickerClick(item));
@@ -901,7 +900,16 @@
             window.location.href = `index.html?ticker=${encodeURIComponent(sym)}`;
         }
 
-        // Assemble Ticker Tape DOM
+        const TICKER_VISIBLE_KEY = 'quantflux_ticker_visible';
+        const TICKER_PAUSED_KEY = 'quantflux_ticker_paused';
+        let isTickerVisible = true;
+        let isManuallyPaused = false;
+        try {
+            if (localStorage.getItem(TICKER_VISIBLE_KEY) === '0') isTickerVisible = false;
+            if (localStorage.getItem(TICKER_PAUSED_KEY) === '1') isManuallyPaused = true;
+        } catch (e) {}
+
+        // Assemble Ticker Tape DOM (Thin, Low-Contrast, Optionally Hideable)
         const tape = document.createElement('div');
         tape.id = 'quantflux-ticker-tape';
         tape.setAttribute('role', 'region');
@@ -909,7 +917,7 @@
 
         const brand = document.createElement('div');
         brand.className = 'qf-ticker-brand';
-        brand.innerHTML = '<span class="qf-ticker-live-dot" aria-hidden="true"></span><span>BIST 30 CANLI</span>';
+        brand.innerHTML = '<span class="qf-ticker-live-dot" aria-hidden="true"></span><span>BIST 30</span>';
 
         const viewport = document.createElement('div');
         viewport.className = 'qf-ticker-viewport';
@@ -921,8 +929,8 @@
             track.innerHTML = '';
             track.appendChild(createGroupElement(0));
             track.appendChild(createGroupElement(1));
-            // Keep smooth readable scroll velocity proportional to total ticker count (~3.3s per item)
-            const durationSec = Math.max(56, Math.round(tickers.length * 3.3));
+            // Keep smooth readable scroll velocity proportional to total ticker count (~3.6s per item)
+            const durationSec = Math.max(64, Math.round(tickers.length * 3.6));
             track.style.animationDuration = `${durationSec}s`;
             const sel = document.getElementById('companySelector');
             if (sel) {
@@ -935,38 +943,53 @@
         const controls = document.createElement('div');
         controls.className = 'qf-ticker-controls';
 
-        const pauseBtn = document.createElement('button');
-        pauseBtn.type = 'button';
-        pauseBtn.className = 'qf-ticker-btn';
-        pauseBtn.setAttribute('aria-pressed', 'false');
-        pauseBtn.title = 'Akışı duraklat / devam ettir';
-        pauseBtn.innerHTML = '⏸ <span>Duraklat</span>';
+        const hideBtn = document.createElement('button');
+        hideBtn.type = 'button';
+        hideBtn.className = 'qf-ticker-btn qf-ticker-hide-btn';
+        hideBtn.title = 'BIST-30 şeridini gizle (Görünüm ayarlarından tekrar açabilirsiniz)';
+        hideBtn.setAttribute('aria-label', 'BIST-30 şeridini gizle');
+        hideBtn.innerHTML = '&times;';
 
-        let isManuallyPaused = false;
-        pauseBtn.addEventListener('click', () => {
-            isManuallyPaused = !isManuallyPaused;
-            tape.classList.toggle('is-paused', isManuallyPaused);
-            pauseBtn.setAttribute('aria-pressed', String(isManuallyPaused));
-            pauseBtn.innerHTML = isManuallyPaused ? '▶ <span>Devam</span>' : '⏸ <span>Duraklat</span>';
-        });
-
-        const fxToggleBtn = document.createElement('button');
-        fxToggleBtn.type = 'button';
-        fxToggleBtn.className = 'qf-ticker-btn';
-        fxToggleBtn.title = 'Görsel efektleri aç / kapat';
-        function syncFxToggleBtn() {
-            const on = isFxEnabled();
-            fxToggleBtn.setAttribute('aria-pressed', String(on));
-            fxToggleBtn.innerHTML = on ? '✦ <span>FX Açık</span>' : '○ <span>FX Kapalı</span>';
+        function applyTickerVisible(visible, silent) {
+            isTickerVisible = Boolean(visible);
+            tape.classList.toggle('is-hidden', !isTickerVisible);
+            document.body.classList.toggle('qf-ticker-hidden', !isTickerVisible);
+            document.body.classList.toggle('qf-has-ticker', isTickerVisible);
+            try {
+                localStorage.setItem(TICKER_VISIBLE_KEY, isTickerVisible ? '1' : '0');
+            } catch (e) {}
+            const toggleEl = document.getElementById('qfTickerVisibleToggle');
+            if (toggleEl && toggleEl.checked !== isTickerVisible) {
+                toggleEl.checked = isTickerVisible;
+            }
+            if (!silent && typeof window.showToast === 'function') {
+                window.showToast(
+                    isTickerVisible ? 'BIST-30 piyasa şeridi açıldı.' : 'BIST-30 şeridi gizlendi. Üst ayar menüsünden tekrar açabilirsiniz.',
+                    'info'
+                );
+            }
         }
-        syncFxToggleBtn();
-        fxToggleBtn.addEventListener('click', () => {
-            setFxEnabled(!isFxEnabled());
-        });
-        window.addEventListener('qf:fx-toggle', syncFxToggleBtn);
 
-        controls.appendChild(pauseBtn);
-        controls.appendChild(fxToggleBtn);
+        function applyTickerPaused(paused) {
+            isManuallyPaused = Boolean(paused);
+            tape.classList.toggle('is-paused', isManuallyPaused);
+            try {
+                localStorage.setItem(TICKER_PAUSED_KEY, isManuallyPaused ? '1' : '0');
+            } catch (e) {}
+            const pauseEl = document.getElementById('qfTickerPauseToggle');
+            if (pauseEl && pauseEl.checked !== isManuallyPaused) {
+                pauseEl.checked = isManuallyPaused;
+            }
+        }
+
+        window.setQuantFluxTickerVisible = applyTickerVisible;
+        window.setQuantFluxTickerPaused = applyTickerPaused;
+
+        hideBtn.addEventListener('click', () => {
+            applyTickerVisible(false, false);
+        });
+
+        controls.appendChild(hideBtn);
 
         tape.appendChild(brand);
         tape.appendChild(viewport);
@@ -974,7 +997,8 @@
 
         // Insert right above .top-header inside .main-content
         mainContent.insertBefore(tape, mainContent.firstChild);
-        document.body.classList.add('qf-has-ticker');
+        applyTickerVisible(isTickerVisible, true);
+        applyTickerPaused(isManuallyPaused);
 
         // Highlight active ticker on index.html
         function syncActiveTickerHighlight(activeSym) {
@@ -1322,7 +1346,7 @@
             el.dataset.qfTiltBound = '1';
             el.classList.add('qf-tilt-card');
 
-            const maxDeg = el.classList.contains('kpi-card') ? 5.6 : 4.2;
+            const maxDeg = el.classList.contains('kpi-card') ? 1.8 : 1.4;
 
             el.addEventListener('pointermove', (e) => {
                 if (!isFxEnabled() || isReducedMotion() || e.pointerType === 'touch') return;
@@ -1846,8 +1870,8 @@
     }
 
     function initMagneticButtons() {
-        const MAGNET_IDS = ['fetchBistBtn', 'aiReportBtn', 'ai-launcher', 'qfCmdPaletteBtn', 'qfTourBtn'];
-        const MAX_PULL_PX = 5;
+        const MAGNET_IDS = ['aiReportBtn', 'ai-launcher'];
+        const MAX_PULL_PX = 2;
 
         MAGNET_IDS.forEach((id) => {
             const btn = document.getElementById(id);
@@ -2020,10 +2044,10 @@
 
         const STATIC_COMMANDS = [
             // Terminal Views
-            { group: 'Sekmeler', icon: '◈', title: 'Genel Bakış (Terminal)', sub: 'KPI kartları, What-If simülasyonu, Piotroski & Altman skorları', tag: 'Sekme', keywords: 'genel bakis overview terminal dashboard', run: () => switchTerminalTab('view-overview') },
-            { group: 'Sekmeler', icon: '🔥', title: 'Kriz Domino Haritası (BIST-100)', sub: '100 şirketlik canlı Squarified Treemap, 2 dalgalı makro şok & domino bulaşma motoru', tag: 'YENİ · 100', keywords: 'kriz domino haritasi bist100 treemap contagion bulasma makro sok stagflasyon enerji', run: () => switchTerminalTab('view-domino') },
-            { group: 'Sekmeler', icon: '⚖', title: 'Yatırım Kurulu (3 Ajanlı AI Tartışma)', sub: 'Boğa, Ayı ve Baş Stratejist 5 turluk canlı tartışma, karar ibresi ve EvalOps mührü', tag: '3 AJAN', keywords: 'yatirim kurulu boardroom 3 ajan tartisma boga ayi stratejist evalops karar ibresi', run: () => switchTerminalTab('view-boardroom') },
-            { group: 'Sekmeler', icon: '⏱', title: 'BIST Zaman Makinesi (₺100.000 Portföy Yarışı)', sub: '1–5 BIST hissesiyle gerçek günlük fiyatlı XU100 yarışı, canlı olaylar ve kurumsal karne', tag: 'YARIŞ', keywords: 'zaman makinesi time machine portfoy yarisi backtest xu100 alpha sharpe cagr rebalance 100000', run: () => switchTerminalTab('view-timemachine') },
+            { group: 'Sekmeler', icon: '◈', title: 'Genel Bakış', sub: 'KPI kartları, What-If simülasyonu, Piotroski & Altman skorları', tag: 'Sekme', keywords: 'genel bakis overview terminal dashboard', run: () => switchTerminalTab('view-overview') },
+            { group: 'Sekmeler', icon: '🔥', title: 'Kriz Domino Haritası (BIST-100)', sub: '100 şirketlik canlı Squarified Treemap, 2 dalgalı makro şok & domino bulaşma motoru', tag: 'BIST-100', keywords: 'kriz domino haritasi bist100 treemap contagion bulasma makro sok stagflasyon enerji', run: () => switchTerminalTab('view-domino') },
+            { group: 'Sekmeler', icon: '⚖', title: 'Yatırım Kurulu (AI)', sub: 'Boğa, Ayı ve Baş Stratejist 5 turluk canlı tartışma, karar ibresi ve EvalOps mührü', tag: 'AI Kurul', keywords: 'yatirim kurulu boardroom 3 ajan tartisma boga ayi stratejist evalops karar ibresi', run: () => switchTerminalTab('view-boardroom') },
+            { group: 'Sekmeler', icon: '⏱', title: 'BIST Zaman Makinesi (₺100.000 Portföy)', sub: '1–5 BIST hissesiyle gerçek günlük fiyatlı XU100 yarışı, canlı olaylar ve kurumsal karne', tag: 'Backtest', keywords: 'zaman makinesi time machine portfoy yarisi backtest xu100 alpha sharpe cagr rebalance 100000', run: () => switchTerminalTab('view-timemachine') },
             { group: 'Sekmeler', icon: '▤', title: 'Bilanço & Temel Analiz', sub: 'F/K, PD/DD, FD/FAVÖK, EPS ve DuPont kârlılık ayrışımı', tag: 'Sekme', keywords: 'temel analiz bilanco fundamental fk pddd', run: () => switchTerminalTab('view-fundamental') },
             { group: 'Sekmeler', icon: '🛡', title: 'Risk & Portföy (VaR)', sub: 'Student-t VaR, CVaR, Max Drawdown ve 6x6 korelasyon matrisi', tag: 'Sekme', keywords: 'risk var cvar drawdown portfoy', run: () => switchTerminalTab('view-risk') },
             { group: 'Sekmeler', icon: '⚡', title: 'Stres Testi (What-If)', sub: 'Kur şoku, maliyet artışı ve makro senaryo laboratuvarı', tag: 'Sekme', keywords: 'stres testi stress what-if kur soku', run: () => switchTerminalTab('view-stress') },
@@ -2032,6 +2056,13 @@
             { group: 'Sekmeler', icon: '∿', title: 'Zaman Serisi & Tahmin', sub: 'ARIMA / ETS / GARCH 30 günlük tahmin ve doğruluk metrikleri', tag: 'Sekme', keywords: 'zaman serisi tahmin timeseries arima forecast', run: () => switchTerminalTab('view-timeseries') },
 
             // Quick Actions & Appearance
+            { group: 'Hızlı Eylemler & Tema', icon: '⇄', title: 'Hisse Kıyasla (Yan Yana Nicel Karşılaştırma)', sub: 'İki BIST hissesini kârlılık, çarpan, Piotroski/Altman, VaR ve 5 eksenli radar ile kıyasla', tag: 'Kıyasla', keywords: 'hisse kiyasla karsilastir compare vs head to head radar watchlist takip', run: () => {
+                if (window.QuantWatchlistCompare && typeof window.QuantWatchlistCompare.openCompareModal === 'function') {
+                    window.QuantWatchlistCompare.openCompareModal();
+                } else {
+                    window.location.href = 'index.html?compare=THYAO,PGSUS';
+                }
+            } },
             { group: 'Hızlı Eylemler & Tema', icon: '🤖', title: 'AI Copilot’u Aç / Kapat', sub: 'EvalOps doğrulamalı kantitatif finans asistanı', tag: 'Copilot', keywords: 'ai copilot sohbet chat asistan', run: () => {
                 const launcher = document.getElementById('ai-launcher');
                 if (launcher) launcher.click();
@@ -2277,9 +2308,14 @@
         const STEPS = [
             {
                 title: 'Canlı BIST Arama & Borsa Şeridi',
-                desc: 'En üstteki akan BIST şeridinden tek tıkla hisse seçebilir veya arama çubuğuna herhangi bir BIST kodu (ASELS, TUPRS, EREGL) yazıp canlı fiyat ve bilanço çekebilirsiniz.',
-                prepare: () => {},
-                getTarget: () => document.getElementById('globalSearch') || document.getElementById('quantflux-ticker-tape')
+                desc: 'Üstteki BIST şeridinden veya ⌘K komut paletinden tek tıkla hisse seçebilir, arama çubuğuna herhangi bir BIST kodu (ASELS, TUPRS, EREGL) yazıp canlı fiyat ve bilanço çekebilirsiniz.',
+                prepare: () => {
+                    const topHeader = document.getElementById('qfTopHeader');
+                    if (topHeader && topHeader.classList.contains('is-market-wide')) {
+                        topHeader.classList.add('is-toolbar-expanded');
+                    }
+                },
+                getTarget: () => document.getElementById('globalSearch') || document.getElementById('qfCmdPaletteBtn') || document.getElementById('quantflux-ticker-tape')
             },
             {
                 title: 'Tıklayınca Dönen 3D Analiz Kartları',
@@ -2507,7 +2543,244 @@
         const tourBtn = document.getElementById('qfTourBtn');
         if (tourBtn && tourBtn.dataset.qfTourBound !== '1') {
             tourBtn.dataset.qfTourBound = '1';
-            tourBtn.addEventListener('click', startQuantFluxTour);
+            tourBtn.addEventListener('click', () => {
+                const displayPop = document.getElementById('qfDisplayPopover');
+                if (displayPop) displayPop.classList.remove('open');
+                const displayBtn = document.getElementById('qfDisplayMenuBtn');
+                if (displayBtn) displayBtn.setAttribute('aria-expanded', 'false');
+                startQuantFluxTour();
+            });
+        }
+    }
+
+    // =========================================================================
+    // 13. SIDEBAR COLLAPSE, HEADER POPOVERS & CONTEXTUAL STOCK BAR
+    // =========================================================================
+    function initShellChrome() {
+        const SIDEBAR_STORAGE_KEY = 'quantflux_sidebar_collapsed';
+        const collapseBtn = document.getElementById('sidebarCollapseBtn');
+        const mobileOpenBtn = document.getElementById('mobileSidebarBtn');
+        const sidebar = document.getElementById('qfSidebar') || document.querySelector('.sidebar');
+
+        function isNarrowViewport() {
+            return (window.innerWidth || 1280) <= 820;
+        }
+
+        function triggerLayoutReflow() {
+            window.setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 260);
+        }
+
+        function setSidebarCollapsed(collapsed, persist) {
+            const next = Boolean(collapsed);
+            document.body.classList.toggle('qf-sidebar-collapsed', next);
+            if (collapseBtn) {
+                collapseBtn.setAttribute('aria-expanded', String(!next));
+                collapseBtn.title = next ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt';
+            }
+            if (persist) {
+                try {
+                    localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+                } catch (e) {}
+            }
+            triggerLayoutReflow();
+        }
+
+        // Restore saved desktop sidebar state
+        try {
+            if (!isNarrowViewport() && localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1') {
+                setSidebarCollapsed(true, false);
+            }
+        } catch (e) {}
+
+        // Create mobile drawer backdrop once
+        let backdrop = document.getElementById('qfSidebarBackdrop');
+        if (!backdrop && sidebar) {
+            backdrop = document.createElement('div');
+            backdrop.id = 'qfSidebarBackdrop';
+            backdrop.className = 'qf-sidebar-backdrop';
+            backdrop.addEventListener('click', () => {
+                document.body.classList.remove('qf-sidebar-mobile-open');
+            });
+            document.body.appendChild(backdrop);
+        }
+
+        function toggleSidebar() {
+            if (isNarrowViewport()) {
+                document.body.classList.toggle('qf-sidebar-mobile-open');
+            } else {
+                const next = !document.body.classList.contains('qf-sidebar-collapsed');
+                setSidebarCollapsed(next, true);
+            }
+        }
+
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', toggleSidebar);
+        }
+        if (mobileOpenBtn) {
+            mobileOpenBtn.addEventListener('click', toggleSidebar);
+        }
+
+        // Secondary page sidebar section anchors: highlight active item & close mobile drawer
+        if (sidebar) {
+            sidebar.querySelectorAll('.nav-item').forEach((link) => {
+                link.addEventListener('click', () => {
+                    if (isNarrowViewport()) {
+                        document.body.classList.remove('qf-sidebar-mobile-open');
+                    }
+                    const href = link.getAttribute('href') || '';
+                    if (href.startsWith('#') && !link.hasAttribute('data-view')) {
+                        sidebar.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+                        link.classList.add('active');
+                    }
+                });
+            });
+        }
+
+        // Header Popovers (Display Settings & CSV/Data)
+        const displayBtn = document.getElementById('qfDisplayMenuBtn');
+        const displayPop = document.getElementById('qfDisplayPopover');
+        const csvBtn = document.getElementById('csvDataMenuBtn');
+        const csvPop = document.getElementById('csvDataPopover');
+        const notifPop = document.getElementById('notificationPopover');
+
+        function closeAllHeaderPopovers(exceptEl) {
+            [
+                { btn: displayBtn, pop: displayPop },
+                { btn: csvBtn, pop: csvPop }
+            ].forEach(({ btn, pop }) => {
+                if (pop && pop !== exceptEl) {
+                    pop.classList.remove('open');
+                    if (btn) btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+            if (notifPop && notifPop !== exceptEl) {
+                notifPop.classList.remove('open');
+            }
+        }
+
+        function bindPopover(btn, pop) {
+            if (!btn || !pop) return;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const willOpen = !pop.classList.contains('open');
+                closeAllHeaderPopovers(willOpen ? pop : null);
+                pop.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', String(willOpen));
+            });
+            pop.addEventListener('click', (e) => e.stopPropagation());
+        }
+
+        bindPopover(displayBtn, displayPop);
+        bindPopover(csvBtn, csvPop);
+
+        document.addEventListener('click', () => closeAllHeaderPopovers(null));
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeAllHeaderPopovers(null);
+                document.body.classList.remove('qf-sidebar-mobile-open');
+            }
+        });
+
+        // Close CSV popover once sample download or file upload is triggered
+        const sampleLink = document.getElementById('downloadSampleBtn');
+        if (sampleLink && csvPop) {
+            sampleLink.addEventListener('click', () => {
+                csvPop.classList.remove('open');
+                if (csvBtn) csvBtn.setAttribute('aria-expanded', 'false');
+            });
+        }
+        const uploadInput = document.getElementById('dataset-upload');
+        if (uploadInput && csvPop) {
+            uploadInput.addEventListener('change', () => {
+                csvPop.classList.remove('open');
+                if (csvBtn) csvBtn.setAttribute('aria-expanded', 'false');
+            });
+        }
+
+        // Bind 1-click Ticker Restore Button in Header (visible when ticker tape is hidden)
+        const tickerRestoreBtn = document.getElementById('qfTickerToggleBtn');
+        if (tickerRestoreBtn) {
+            tickerRestoreBtn.addEventListener('click', () => {
+                if (typeof window.setQuantFluxTickerVisible === 'function') {
+                    const currentlyHidden = document.body.classList.contains('qf-ticker-hidden');
+                    window.setQuantFluxTickerVisible(currentlyHidden, false);
+                }
+            });
+        }
+
+        // Bind Display Popover Toggles (Ticker Visible, Ticker Pause, FX Enabled)
+        const tickerVisToggle = document.getElementById('qfTickerVisibleToggle');
+        if (tickerVisToggle) {
+            tickerVisToggle.checked = !document.body.classList.contains('qf-ticker-hidden');
+            tickerVisToggle.addEventListener('change', () => {
+                if (typeof window.setQuantFluxTickerVisible === 'function') {
+                    window.setQuantFluxTickerVisible(tickerVisToggle.checked, false);
+                }
+            });
+        }
+
+        const tickerPauseToggle = document.getElementById('qfTickerPauseToggle');
+        if (tickerPauseToggle) {
+            const tapeEl = document.getElementById('quantflux-ticker-tape');
+            tickerPauseToggle.checked = Boolean(tapeEl && tapeEl.classList.contains('is-paused'));
+            tickerPauseToggle.addEventListener('change', () => {
+                if (typeof window.setQuantFluxTickerPaused === 'function') {
+                    window.setQuantFluxTickerPaused(tickerPauseToggle.checked);
+                }
+            });
+        }
+
+        const fxToggle = document.getElementById('qfFxEnabledToggle');
+        if (fxToggle) {
+            fxToggle.checked = isFxEnabled();
+            fxToggle.addEventListener('change', () => {
+                setFxEnabled(fxToggle.checked, false);
+            });
+            window.addEventListener('qf:fx-toggle', (e) => {
+                if (e.detail && typeof e.detail.enabled === 'boolean') {
+                    fxToggle.checked = e.detail.enabled;
+                }
+            });
+        }
+
+        // Market-Wide View Stock Bar Toggle (#qfStockBarToggleBtn)
+        const stockBarBtn = document.getElementById('qfStockBarToggleBtn');
+        const topHeader = document.getElementById('qfTopHeader');
+        if (stockBarBtn && topHeader) {
+            stockBarBtn.addEventListener('click', () => {
+                const expanded = topHeader.classList.toggle('is-toolbar-expanded');
+                stockBarBtn.setAttribute('aria-expanded', String(expanded));
+                if (expanded) {
+                    const searchEl = document.getElementById('searchInput');
+                    if (searchEl) window.setTimeout(() => searchEl.focus(), 60);
+                }
+            });
+        }
+
+        // Sync Stock Chip Label with active ticker
+        const stockChipLabel = document.getElementById('qfStockChipLabel');
+        const companySel = document.getElementById('companySelector');
+        function syncStockChipLabel() {
+            if (!stockChipLabel) return;
+            const active = (window.QuantData && window.QuantData.activeTicker)
+                || (companySel && companySel.value)
+                || 'THYAO';
+            if (active && active !== 'CUSTOM') {
+                stockChipLabel.textContent = String(active).toUpperCase();
+            } else if (active === 'CUSTOM') {
+                stockChipLabel.textContent = 'CSV';
+            }
+        }
+        if (companySel) {
+            syncStockChipLabel();
+            companySel.addEventListener('change', syncStockChipLabel);
+            const statusBadge = document.getElementById('uploadStatusBadge');
+            if (statusBadge) {
+                const obs = new MutationObserver(syncStockChipLabel);
+                obs.observe(statusBadge, { childList: true, characterData: true, subtree: true });
+            }
         }
     }
 
@@ -2526,6 +2799,7 @@
         initMagneticTilt();
         initMagneticButtons();
         initBistTickerTape();
+        initShellChrome();
         initCommandPalette();
         initTourButton();
         initMetricCounters();

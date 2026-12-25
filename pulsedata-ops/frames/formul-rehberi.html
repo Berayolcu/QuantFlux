@@ -5,56 +5,163 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kantitatif Ekonometri Formül Rehberi</title>
     <style>
+        :root {
+            --bg: #0a0c10;
+            --surface: #11141b;
+            --math-bg: rgba(0, 0, 0, 0.34);
+            --text: #f1f5f9;
+            --text-sub: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+            --accent-indigo: #6366f1;
+            --accent-amber: #f59e0b;
+            --math-color: #34d399;
+        }
+        [data-theme="light"] {
+            --bg: #f6f8fb;
+            --surface: #ffffff;
+            --math-bg: #f1f5f9;
+            --text: #0f172a;
+            --text-sub: #475569;
+            --border: #e2e8f0;
+            --accent-cyan: #0891b2;
+            --accent-emerald: #047857;
+            --accent-indigo: #4338ca;
+            --accent-amber: #b45309;
+            --math-color: #065f46;
+        }
+        [data-theme="sepia"] {
+            --bg: #f4ecd8;
+            --surface: #faf3e2;
+            --math-bg: #efe4ca;
+            --text: #3b2d1d;
+            --text-sub: #6b553b;
+            --border: #d9cbb0;
+            --accent-cyan: #0f766e;
+            --accent-emerald: #065f46;
+            --accent-indigo: #4c3a21;
+            --accent-amber: #92400e;
+            --math-color: #065f46;
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #0b0e14;
-            color: #f4f4f5;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
             padding: 16px;
             font-size: 13px;
             line-height: 1.55;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
         .formula-box {
-            background: #141821;
-            border: 1px solid rgba(255,255,255,0.08);
-            border-left: 3px solid #06b6d4;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent-cyan);
             border-radius: 8px;
             padding: 12px 14px;
-            margin-bottom: 12px;
+            margin-bottom: 11px;
         }
-        .formula-box h4 { color: #06b6d4; margin-bottom: 4px; font-size: 14px; }
+        .formula-box:last-of-type { margin-bottom: 0; }
+        .formula-box--emerald { border-left-color: var(--accent-emerald); }
+        .formula-box--indigo { border-left-color: var(--accent-indigo); }
+        .formula-box--amber { border-left-color: var(--accent-amber); }
+        .formula-box h4 {
+            color: var(--accent-cyan);
+            margin-bottom: 5px;
+            font-size: 13.5px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+        .formula-box--emerald h4 { color: var(--accent-emerald); }
+        .formula-box--indigo h4 { color: var(--accent-indigo); }
+        .formula-box--amber h4 { color: var(--accent-amber); }
         .math {
-            font-family: 'Courier New', monospace;
-            background: rgba(0,0,0,0.35);
-            padding: 6px 10px;
+            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Inter', sans-serif;
+            background: var(--math-bg);
+            border: 1px solid var(--border);
+            padding: 7px 11px;
             border-radius: 6px;
-            color: #10b981;
+            color: var(--math-color);
             margin: 6px 0;
             font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.5;
+            overflow-x: auto;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
-        p { color: #a1a1aa; font-size: 12px; }
+        .math sub {
+            font-size: 0.72em;
+            vertical-align: sub;
+            line-height: 0;
+        }
+        .math-sep {
+            display: inline-block;
+            margin: 0 10px;
+            color: var(--text-sub);
+            opacity: 0.7;
+        }
+        p {
+            color: var(--text-sub);
+            font-size: 12px;
+            line-height: 1.5;
+        }
     </style>
 </head>
-<body>
+<body data-theme="dark">
     <div class="formula-box">
         <h4>1. Piotroski F-Score (0 – 9 Puan)</h4>
-        <div class="math">F = (ROA&gt;0) + (CFO&gt;0) + (ΔROA&gt;0) + (CFO&gt;NI) + (ΔLev&lt;0) + (ΔCR&gt;0) + (NoDil) + (ΔGM&gt;0) + (ΔAT&gt;0)</div>
+        <div class="math">F = (ROA &gt; 0) + (CFO &gt; 0) + (ΔROA &gt; 0) + (CFO &gt; NI) + (ΔLev &lt; 0) + (ΔCR &gt; 0) + (NoDil) + (ΔGM &gt; 0) + (ΔAT &gt; 0)</div>
         <p>Kârlılık (4), kaldıraç/likidite (3) ve operasyonel verimlilik (2) olmak üzere 9 ikili kriterle bilanço kalitesini ölçer.</p>
     </div>
-    <div class="formula-box" style="border-left-color:#10b981;">
+
+    <div class="formula-box formula-box--emerald">
         <h4>2. Altman Z''-Score (Gelişmekte Olan Piyasalar — Sabitsiz Standart Z'')</h4>
         <div class="math">Z'' = 6.56·X₁ + 3.26·X₂ + 6.72·X₃ + 1.05·X₄</div>
-        <p>Z'' ≥ 2.60: Güvenli Bölge | 1.10 ≤ Z'' &lt; 2.60: Gri Bölge | Z'' &lt; 1.10: Yüksek İflas / Temerrüt Riski. (EMS +3.25 sabiti uygulanmaz; eşikler standart Z'' ölçeğindedir.)</p>
+        <p>Z'' ≥ 2.60: Güvenli Bölge · 1.10 ≤ Z'' &lt; 2.60: Gri Bölge · Z'' &lt; 1.10: Yüksek İflas / Temerrüt Riski. (EMS +3.25 sabiti uygulanmaz; eşikler standart Z'' ölçeğindedir.)</p>
     </div>
-    <div class="formula-box" style="border-left-color:#6366f1;">
+
+    <div class="formula-box formula-box--indigo">
         <h4>3. Bilanço Olay Çalışması (Event Study — CAR)</h4>
-        <div class="math">ARᵢ,ₜ = Rᵢ,ₜ − (αᵢ + βᵢ · Rₘ,ₜ) &nbsp;&nbsp;|&nbsp;&nbsp; CAR(−5, +5) = Σ ARᵢ,ₜ</div>
-        <p>[-120, -21] gün CAPM OLS piyasa modeline göre bilanço ilan günü (t₀) çevresindeki kümülatif anormal getiriyi hesaplar.</p>
+        <div class="math">AR<sub>i,t</sub> = R<sub>i,t</sub> − (α<sub>i</sub> + β<sub>i</sub> · R<sub>m,t</sub>)<span class="math-sep">|</span>CAR(−5, +5) = Σ AR<sub>i,t</sub></div>
+        <p>[−120, −21] gün CAPM OLS piyasa modeline göre bilanço ilan günü (t<sub>0</sub>) çevresindeki kümülatif anormal getiriyi hesaplar.</p>
     </div>
-    <div class="formula-box" style="border-left-color:#f59e0b;">
+
+    <div class="formula-box formula-box--amber">
         <h4>4. Parametrik Riske Maruz Değer (VaR %99)</h4>
-        <div class="math">VaR(α) = Portföy Değeri × (μ − z_α · σ · √t)</div>
+        <div class="math">VaR(α) = Portföy Değeri × (μ − z<sub>α</sub> · σ · √t)</div>
         <p>Belirli bir güven aralığında (%95 / %99) ve elde tutma süresinde portföyün maruz kalabileceği maksimum beklenen kaybı verir.</p>
     </div>
+
+    <script>
+        (function () {
+            function applyTheme(theme) {
+                var t = (theme === 'light' || theme === 'sepia') ? theme : 'dark';
+                document.body.setAttribute('data-theme', t);
+            }
+            function readInitialTheme() {
+                try {
+                    var parentTheme = window.parent && window.parent.document && window.parent.document.body
+                        ? window.parent.document.body.getAttribute('data-theme')
+                        : null;
+                    if (parentTheme) return parentTheme;
+                } catch (_e) {}
+                try {
+                    return localStorage.getItem('quantflux_theme') || 'dark';
+                } catch (_e) {
+                    return 'dark';
+                }
+            }
+            applyTheme(readInitialTheme());
+            window.addEventListener('message', function (e) {
+                if (e.data && e.data.type === 'quantflux-theme') applyTheme(e.data.theme);
+            });
+            window.addEventListener('storage', function (e) {
+                if (e.key === 'quantflux_theme') applyTheme(e.newValue);
+            });
+        })();
+    </script>
 </body>
 </html>

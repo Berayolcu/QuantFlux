@@ -3,77 +3,186 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ekonomik Takvim & Bilanço Tarihleri Çerçevesi</title>
+    <title>Ekonomik Takvim &amp; Bilanço Tarihleri</title>
     <style>
+        :root {
+            --bg: #0a0c10;
+            --surface: #11141b;
+            --hover: rgba(255, 255, 255, 0.03);
+            --text: #f1f5f9;
+            --text-sub: #94a3b8;
+            --text-muted: #64748b;
+            --border: rgba(255, 255, 255, 0.08);
+            --cyan: #06b6d4;
+            --cyan-bg: rgba(6, 182, 212, 0.13);
+            --high: #f43f5e;
+            --med: #f59e0b;
+        }
+        [data-theme="light"] {
+            --bg: #f6f8fb;
+            --surface: #ffffff;
+            --hover: rgba(15, 23, 42, 0.03);
+            --text: #0f172a;
+            --text-sub: #475569;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --cyan: #0891b2;
+            --cyan-bg: rgba(8, 145, 178, 0.1);
+            --high: #be123c;
+            --med: #b45309;
+        }
+        [data-theme="sepia"] {
+            --bg: #f4ecd8;
+            --surface: #faf3e2;
+            --hover: rgba(76, 58, 33, 0.04);
+            --text: #3b2d1d;
+            --text-sub: #6b553b;
+            --text-muted: #8c7557;
+            --border: #d9cbb0;
+            --cyan: #0f766e;
+            --cyan-bg: rgba(15, 118, 110, 0.11);
+            --high: #9f1239;
+            --med: #92400e;
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #0b0e14;
-            color: #f4f4f5;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
             padding: 16px;
             font-size: 13px;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
-        h3 { color: #06b6d4; font-size: 15px; margin-bottom: 10px; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
-        th { color: #a1a1aa; font-size: 11px; text-transform: uppercase; }
-        .high { color: #f43f5e; font-weight: 700; }
-        .med { color: #f59e0b; font-weight: 700; }
+        h3 {
+            color: var(--cyan);
+            font-size: 14.5px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        table { width: 100%; border-collapse: collapse; min-width: 520px; }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 12.5px;
+        }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: var(--hover); }
+        th {
+            color: var(--text-muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+        .high { color: var(--high); font-weight: 700; white-space: nowrap; }
+        .med { color: var(--med); font-weight: 700; white-space: nowrap; }
         .tag {
-            background: rgba(6,182,212,0.15); color: #06b6d4;
-            padding: 2px 7px; border-radius: 4px; font-family: monospace; font-size: 11px;
+            background: var(--cyan-bg);
+            color: var(--cyan);
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .num {
+            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
     </style>
 </head>
-<body>
-    <h3>Yaklaşan Makroekonomik Veriler & Bilanço Açıklama Takvimi</h3>
-    <table>
-        <thead>
-            <tr>
-                <th>Tarih</th>
-                <th>Kurum / Sembol</th>
-                <th>Olay / Açıklama</th>
-                <th>Beklenti</th>
-                <th>Etki</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td><span class="tag">2026-12-03</span></td>
-                <td><strong>TÜİK</strong></td>
-                <td>Aylık & Yıllık TÜFE (Enflasyon) Verisi</td>
-                <td>%2.15</td>
-                <td class="high">YÜKSEK</td>
-            </tr>
-            <tr>
-                <td><span class="tag">2026-12-10</span></td>
-                <td><strong>TCMB</strong></td>
-                <td>PPK Politika Faiz Kararı</td>
-                <td>Sabit</td>
-                <td class="high">YÜKSEK</td>
-            </tr>
-            <tr>
-                <td><span class="tag">2026-12-18</span></td>
-                <td><strong>THYAO</strong></td>
-                <td>Kasım Ayı Trafik & Doluluk İstatistikleri</td>
-                <td>%82.8</td>
-                <td class="med">ORTA</td>
-            </tr>
-            <tr>
-                <td><span class="tag">2027-02-26</span></td>
-                <td><strong>KCHOL</strong></td>
-                <td>2026/12 Yıllık Konsolide Bilanço (KAP)</td>
-                <td>+₺62.4 Mrd</td>
-                <td class="high">YÜKSEK</td>
-            </tr>
-            <tr>
-                <td><span class="tag">2027-03-04</span></td>
-                <td><strong>PGSUS</strong></td>
-                <td>2026/12 Yıllık Bilanço & Event Study Penceresi</td>
-                <td>+₺18.9 Mrd</td>
-                <td class="high">YÜKSEK</td>
-            </tr>
-        </tbody>
-    </table>
+<body data-theme="dark">
+    <h3>Yaklaşan Makroekonomik Veriler &amp; Bilanço Açıklama Takvimi</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Tarih</th>
+                    <th>Kurum / Sembol</th>
+                    <th>Olay / Açıklama</th>
+                    <th>Beklenti</th>
+                    <th>Etki</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="tag">2026-12-03</span></td>
+                    <td><strong>TÜİK</strong></td>
+                    <td>Aylık &amp; Yıllık TÜFE (Enflasyon) Verisi</td>
+                    <td class="num">%2.15</td>
+                    <td class="high">YÜKSEK</td>
+                </tr>
+                <tr>
+                    <td><span class="tag">2026-12-10</span></td>
+                    <td><strong>TCMB</strong></td>
+                    <td>PPK Politika Faiz Kararı</td>
+                    <td>Sabit</td>
+                    <td class="high">YÜKSEK</td>
+                </tr>
+                <tr>
+                    <td><span class="tag">2026-12-18</span></td>
+                    <td><strong>THYAO</strong></td>
+                    <td>Kasım Ayı Trafik &amp; Doluluk İstatistikleri</td>
+                    <td class="num">%82.8</td>
+                    <td class="med">ORTA</td>
+                </tr>
+                <tr>
+                    <td><span class="tag">2027-02-26</span></td>
+                    <td><strong>KCHOL</strong></td>
+                    <td>2026/12 Yıllık Konsolide Bilanço (KAP)</td>
+                    <td class="num">+₺62.4 Mrd</td>
+                    <td class="high">YÜKSEK</td>
+                </tr>
+                <tr>
+                    <td><span class="tag">2027-03-04</span></td>
+                    <td><strong>PGSUS</strong></td>
+                    <td>2026/12 Yıllık Bilanço &amp; Event Study Penceresi</td>
+                    <td class="num">+₺18.9 Mrd</td>
+                    <td class="high">YÜKSEK</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        (function () {
+            function applyTheme(theme) {
+                var t = (theme === 'light' || theme === 'sepia') ? theme : 'dark';
+                document.body.setAttribute('data-theme', t);
+            }
+            function readInitialTheme() {
+                try {
+                    var parentTheme = window.parent && window.parent.document && window.parent.document.body
+                        ? window.parent.document.body.getAttribute('data-theme')
+                        : null;
+                    if (parentTheme) return parentTheme;
+                } catch (_e) {}
+                try {
+                    return localStorage.getItem('quantflux_theme') || 'dark';
+                } catch (_e) {
+                    return 'dark';
+                }
+            }
+            applyTheme(readInitialTheme());
+            window.addEventListener('message', function (e) {
+                if (e.data && e.data.type === 'quantflux-theme') applyTheme(e.data.theme);
+            });
+            window.addEventListener('storage', function (e) {
+                if (e.key === 'quantflux_theme') applyTheme(e.newValue);
+            });
+        })();
+    </script>
 </body>
 </html>

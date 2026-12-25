@@ -230,6 +230,24 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) { lucide.createIcons(); }
     }
 
+    const MARKET_WIDE_VIEWS = new Set(['view-domino', 'view-timemachine', 'view-pipeline', 'view-settings']);
+
+    function syncHeaderContextForView(normalizedId) {
+        if (document.body) {
+            document.body.setAttribute('data-active-view', normalizedId);
+        }
+        const topHeader = document.getElementById('qfTopHeader');
+        if (topHeader) {
+            const isMarketWide = MARKET_WIDE_VIEWS.has(normalizedId);
+            topHeader.classList.toggle('is-market-wide', isMarketWide);
+            if (isMarketWide) {
+                topHeader.classList.remove('is-toolbar-expanded');
+                const chipBtn = document.getElementById('qfStockBarToggleBtn');
+                if (chipBtn) chipBtn.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }
+
     function activateView(viewKey, options = {}) {
         if (!viewKey) return;
         const { skipRender = false } = options || {};
@@ -238,6 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         navItems.forEach(n => n.classList.remove('active'));
         if (targetNav) targetNav.classList.add('active');
+        syncHeaderContextForView(normalizedId);
 
         views.forEach(v => {
             v.style.display = 'none';

@@ -10,6 +10,7 @@ __pycache__/
 
 # Teslim / Arşiv Dosyaları
 *.zip
+QuantFlux_WebProgramlama_Vize_Teslim.zip
 
 # Veritabanı & Çalışma Dosyaları (Local DB depoya atılmaz)
 *.db
@@ -23,10 +24,10 @@ task-*.log
 
 # Ortam Değişkenleri & Gizli Anahtarlar
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# Node / Frontend (Next.js & Bağımlılıklar)
+# Node / Frontend Bağımlılıkları & Derleme Çıktıları
 node_modules/
 .next/
 out/

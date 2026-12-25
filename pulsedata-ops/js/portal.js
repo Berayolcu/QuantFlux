@@ -16,9 +16,27 @@ document.addEventListener('DOMContentLoaded', () => {
         lucide.createIcons();
     }
 
-    // 1. Sayfalar Arası Senkronize Tema Yönetimi (localStorage)
+    // 1. Sayfalar Arası Senkronize Tema Yönetimi (localStorage + Iframe PostMessage)
+    function syncIframesTheme(themeVal) {
+        document.querySelectorAll('iframe.portal-iframe').forEach((frame) => {
+            try {
+                if (frame.contentWindow) {
+                    frame.contentWindow.postMessage({ type: 'quantflux-theme', theme: themeVal }, '*');
+                }
+            } catch (_err) {}
+        });
+    }
+
     const savedTheme = localStorage.getItem('quantflux_theme') || 'dark';
     document.body.setAttribute('data-theme', savedTheme);
+    document.querySelectorAll('iframe.portal-iframe').forEach((frame) => {
+        frame.addEventListener('load', () => {
+            const cur = document.body.getAttribute('data-theme') || 'dark';
+            syncIframesTheme(cur);
+        });
+    });
+    syncIframesTheme(savedTheme);
+
     const themeSelector = document.getElementById('themeSelector');
     if (themeSelector) {
         themeSelector.value = savedTheme;
@@ -26,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const val = e.target.value;
             document.body.setAttribute('data-theme', val);
             localStorage.setItem('quantflux_theme', val);
+            syncIframesTheme(val);
         });
     }
 
@@ -566,12 +585,20 @@ document.addEventListener('DOMContentLoaded', () => {
         lightbox.addEventListener('click', (e) => {
             if (e.target === lightbox) lightbox.classList.remove('active');
         });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && lightbox.classList.contains('active')) {
+                lightbox.classList.remove('active');
+            }
+        });
     }
 
-    // 5. İLETİŞİM & ANALİZ TALEBİ SAYFASI (iletisim.html) — Form Doğrulama ve Talep Tablosu
+    // 5. İLETİŞİM & ANALİZ TALEBİ SAYFASI (iletisim.html) — Doğrulama, Onay Kartı & Talep Tablosu
     const requestForm = document.getElementById('analysisRequestForm');
     const riskRange = document.getElementById('riskAppetite');
     const riskRangeVal = document.getElementById('riskAppetiteVal');
+    const reqNotesInput = document.getElementById('reqNotes');
+    const reqNotesCounter = document.getElementById('reqNotesCounter');
+
     if (riskRange && riskRangeVal) {
         riskRange.addEventListener('input', () => {
             const v = Number(riskRange.value);
@@ -580,45 +607,116 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function updateNotesCounter() {
+        if (!reqNotesInput || !reqNotesCounter) return;
+        const len = reqNotesInput.value.trim().length;
+        reqNotesCounter.textContent = `${len} / 10+ karakter`;
+        reqNotesCounter.classList.toggle('is-valid', len >= 10);
+    }
+    if (reqNotesInput) {
+        updateNotesCounter();
+        reqNotesInput.addEventListener('input', updateNotesCounter);
+    }
+
     const requestsTableBody = document.getElementById('submittedRequestsBody');
+    const requestsCountChip = document.getElementById('submittedRequestsCount');
     const clearRequestsBtn = document.getElementById('clearRequestsBtn');
     const STORAGE_KEY = 'quantflux_analysis_requests';
+    const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-    function loadRequests() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
-        } catch (e) {}
+    function defaultSeedRequests() {
         return [
             {
-                id: 'QF-2026-101',
+                id: 'QF-2026-1041',
                 name: 'Bera Yolcu',
                 email: 'bera@quantflux.io',
                 company: 'THYAO - Türk Hava Yolları',
                 type: 'Tam Kantitatif Paket',
                 risk: '7/10',
-                date: '2026-11-28',
+                date: '2026-12-30',
+                notes: 'USD/TRY kur duyarlılığı ve Piotroski/Altman skor özeti.',
                 status: 'Onaylandı'
             }
         ];
     }
 
+    function loadRequests() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch (_e) {}
+        return defaultSeedRequests();
+    }
+
+    function saveRequests(list) {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (_e) {}
+    }
+
+    function generateTrackingCode(existingList) {
+        const year = new Date().getFullYear();
+        const used = new Set((existingList || []).map((item) => item && item.id));
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const rnd = String(Math.floor(1000 + Math.random() * 9000));
+            const code = `QF-${year}-${rnd}`;
+            if (!used.has(code)) return code;
+        }
+        return `QF-${year}-${String(Date.now()).slice(-4)}`;
+    }
+
     function renderRequestsTable() {
         if (!requestsTableBody) return;
         const list = loadRequests();
+        if (requestsCountChip) {
+            requestsCountChip.textContent = `${list.length} Kayıt`;
+        }
         requestsTableBody.innerHTML = '';
-        list.forEach(item => {
+
+        if (list.length === 0) {
+            const emptyTr = document.createElement('tr');
+            emptyTr.innerHTML = '<td colspan="8" class="bist-empty-cell">Henüz kayıtlı analiz talebi bulunmuyor. Yukarıdaki formu doldurarak yeni talep oluşturabilirsiniz.</td>';
+            requestsTableBody.appendChild(emptyTr);
+            return;
+        }
+
+        list.forEach((item, idx) => {
             const tr = document.createElement('tr');
+            const noteSnippet = item.notes
+                ? `<span class="qf-req-note-snippet" title="${portalEscapeHtml(item.notes)}">${portalEscapeHtml(item.notes)}</span>`
+                : '';
             tr.innerHTML = `
-                <td style="font-family:monospace; color:var(--color-cyan); font-weight:700;">${portalEscapeHtml(item.id)}</td>
+                <td style="font-family:monospace; color:var(--color-cyan); font-weight:700; white-space:nowrap;">${portalEscapeHtml(item.id)}</td>
                 <td style="font-weight:600;">${portalEscapeHtml(item.name)}</td>
                 <td>${portalEscapeHtml(item.company)}</td>
-                <td>${portalEscapeHtml(item.type)}</td>
-                <td style="font-family:monospace;">${portalEscapeHtml(item.risk)}</td>
-                <td style="font-family:monospace;">${portalEscapeHtml(item.date)}</td>
+                <td>
+                    <strong>${portalEscapeHtml(item.type)}</strong>
+                    ${noteSnippet}
+                </td>
+                <td style="font-family:monospace; white-space:nowrap;">${portalEscapeHtml(item.risk)}</td>
+                <td style="font-family:monospace; white-space:nowrap;">${portalEscapeHtml(item.date)}</td>
                 <td><span class="badge-signal signal-buy">${portalEscapeHtml(item.status)}</span></td>
+                <td style="text-align:right;">
+                    <button type="button" class="qf-req-del-btn" data-req-del="${idx}" title="Kaydı sil" aria-label="${portalEscapeHtml(item.id)} kaydını sil">&times;</button>
+                </td>
             `;
             requestsTableBody.appendChild(tr);
+        });
+
+        requestsTableBody.querySelectorAll('[data-req-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const delIdx = Number(btn.getAttribute('data-req-del'));
+                const cur = loadRequests();
+                if (Number.isInteger(delIdx) && delIdx >= 0 && delIdx < cur.length) {
+                    const removed = cur.splice(delIdx, 1)[0];
+                    saveRequests(cur);
+                    renderRequestsTable();
+                    window.showToast(`${removed.id} kaydı listeden kaldırıldı.`, 'info');
+                }
+            });
         });
     }
 
@@ -634,55 +732,161 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function setFieldError(inputEl, errElId, message) {
+        const errEl = document.getElementById(errElId);
+        if (inputEl && inputEl.classList) {
+            inputEl.classList.toggle('is-invalid', Boolean(message));
+            inputEl.setAttribute('aria-invalid', message ? 'true' : 'false');
+        }
+        if (errEl) {
+            errEl.textContent = message || '';
+        }
+    }
+
     if (requestForm) {
+        const nameEl = document.getElementById('reqFullName');
+        const emailEl = document.getElementById('reqEmail');
+        const companyEl = document.getElementById('reqCompany');
+        const kvkkEl = document.getElementById('chkKvkk');
+
+        if (nameEl) nameEl.addEventListener('input', () => setFieldError(nameEl, 'errReqFullName', ''));
+        if (emailEl) emailEl.addEventListener('input', () => setFieldError(emailEl, 'errReqEmail', ''));
+        if (companyEl) companyEl.addEventListener('change', () => setFieldError(companyEl, 'errReqCompany', ''));
+        if (reqNotesInput) reqNotesInput.addEventListener('input', () => setFieldError(reqNotesInput, 'errReqNotes', ''));
+        if (kvkkEl) kvkkEl.addEventListener('change', () => setFieldError(kvkkEl, 'errChkKvkk', ''));
+
+        requestForm.addEventListener('reset', () => {
+            setFieldError(nameEl, 'errReqFullName', '');
+            setFieldError(emailEl, 'errReqEmail', '');
+            setFieldError(companyEl, 'errReqCompany', '');
+            setFieldError(reqNotesInput, 'errReqNotes', '');
+            setFieldError(kvkkEl, 'errChkKvkk', '');
+            window.setTimeout(updateNotesCounter, 0);
+        });
+
         requestForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            const fullName = document.getElementById('reqFullName').value.trim();
-            const email = document.getElementById('reqEmail').value.trim();
-            const company = document.getElementById('reqCompany').value;
-            const targetDate = document.getElementById('reqDate').value || '2026-11-28';
+            const fullName = nameEl ? nameEl.value.trim() : '';
+            const email = emailEl ? emailEl.value.trim() : '';
+            const company = companyEl ? companyEl.value.trim() : '';
+            const notes = reqNotesInput ? reqNotesInput.value.trim() : '';
+            const targetDate = (document.getElementById('reqDate') || {}).value || '2026-12-30';
             const selectedRadio = requestForm.querySelector('input[name="analysisType"]:checked');
-            const analysisType = selectedRadio ? selectedRadio.value : 'Temel Analiz';
-            const riskScore = riskRange ? `${riskRange.value}/10` : '5/10';
-            const kvkk = document.getElementById('chkKvkk');
+            const analysisType = selectedRadio ? selectedRadio.value : 'Temel & Piotroski Skorlama';
+            const riskScore = riskRange ? `${riskRange.value}/10` : '6/10';
+            const extras = Array.from(requestForm.querySelectorAll('input[name="extras"]:checked'))
+                .map((cb) => cb.value.toUpperCase());
 
-            if (!fullName || !email) {
-                window.showToast('Lütfen Ad Soyad ve E-posta alanlarını eksiksiz doldurun.', 'warning');
-                return;
+            let firstInvalid = null;
+
+            if (fullName.length < 2) {
+                setFieldError(nameEl, 'errReqFullName', 'Lütfen en az 2 karakterlik geçerli bir Ad Soyad girin.');
+                firstInvalid = firstInvalid || nameEl;
+            } else {
+                setFieldError(nameEl, 'errReqFullName', '');
             }
-            if (kvkk && !kvkk.checked) {
-                window.showToast('Devam etmek için bilgilendirme onay kutusunu işaretlemelisiniz.', 'warning');
+
+            if (!EMAIL_RE.test(email)) {
+                setFieldError(emailEl, 'errReqEmail', 'Lütfen geçerli bir e-posta adresi girin (örn: ad@kurum.com.tr).');
+                firstInvalid = firstInvalid || emailEl;
+            } else {
+                setFieldError(emailEl, 'errReqEmail', '');
+            }
+
+            if (!company) {
+                setFieldError(companyEl, 'errReqCompany', 'Lütfen analiz edilecek bir BIST şirketi seçin.');
+                firstInvalid = firstInvalid || companyEl;
+            } else {
+                setFieldError(companyEl, 'errReqCompany', '');
+            }
+
+            if (notes.length < 10) {
+                setFieldError(reqNotesInput, 'errReqNotes', 'Lütfen analiz konusunu ve talebinizi en az 10 karakterle özetleyin.');
+                firstInvalid = firstInvalid || reqNotesInput;
+            } else {
+                setFieldError(reqNotesInput, 'errReqNotes', '');
+            }
+
+            if (kvkkEl && !kvkkEl.checked) {
+                setFieldError(kvkkEl, 'errChkKvkk', 'Devam etmek için bilgilendirme onay kutusunu işaretlemelisiniz.');
+                firstInvalid = firstInvalid || kvkkEl;
+            } else {
+                setFieldError(kvkkEl, 'errChkKvkk', '');
+            }
+
+            if (firstInvalid) {
+                firstInvalid.focus();
+                window.showToast('Lütfen işaretli form alanlarını kontrol edin.', 'warning');
                 return;
             }
 
             const existing = loadRequests();
+            const trackingCode = generateTrackingCode(existing);
             const newItem = {
-                id: `QF-2026-${100 + existing.length + 1}`,
+                id: trackingCode,
                 name: fullName,
                 email: email,
                 company: company,
                 type: analysisType,
                 risk: riskScore,
                 date: targetDate,
+                notes: notes,
+                extras: extras.join(', ') || 'PDF',
                 status: 'Kuyruğa Alındı'
             };
             existing.unshift(newItem);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+            saveRequests(existing);
             renderRequestsTable();
 
             const feedback = document.getElementById('formFeedbackBanner');
             if (feedback) {
-                feedback.style.display = 'flex';
-                feedback.innerHTML = `<i data-lucide="check-circle-2" class="text-emerald" style="width:18px; flex-shrink:0;"></i> <span><strong>${portalEscapeHtml(newItem.id)}</strong> numaralı analiz talebiniz başarıyla alındı! (${portalEscapeHtml(fullName)} — ${portalEscapeHtml(company)} / ${portalEscapeHtml(analysisType)})</span>`;
+                feedback.hidden = false;
+                feedback.innerHTML =
+                    '<div class="qf-receipt-top">' +
+                        '<div class="qf-receipt-heading">' +
+                            '<i data-lucide="check-circle-2" class="text-emerald" style="width:18px; height:18px; flex-shrink:0;"></i>' +
+                            '<strong>Analiz Talebiniz Başarıyla Kaydedildi</strong>' +
+                        '</div>' +
+                        '<div class="qf-receipt-code-wrap">' +
+                            `<span class="qf-receipt-code">${portalEscapeHtml(newItem.id)}</span>` +
+                            `<button type="button" class="qf-receipt-copy-btn" id="qfCopyReceiptCodeBtn" data-copy-code="${portalEscapeHtml(newItem.id)}">Kopyala</button>` +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="qf-receipt-grid">' +
+                        `<div class="qf-receipt-meta"><span>Başvuru Sahibi</span><strong>${portalEscapeHtml(newItem.name)} (${portalEscapeHtml(newItem.email)})</strong></div>` +
+                        `<div class="qf-receipt-meta"><span>Şirket &amp; Modül</span><strong>${portalEscapeHtml(newItem.company)} · ${portalEscapeHtml(newItem.type)}</strong></div>` +
+                        `<div class="qf-receipt-meta"><span>Risk &amp; Teslim</span><strong>Risk ${portalEscapeHtml(newItem.risk)} · ${portalEscapeHtml(newItem.date)}</strong></div>` +
+                        `<div class="qf-receipt-meta"><span>Çıktı Formatı</span><strong>${portalEscapeHtml(newItem.extras)}</strong></div>` +
+                    '</div>' +
+                    `<div class="qf-receipt-note"><strong>Talep Özeti:</strong> ${portalEscapeHtml(newItem.notes)}</div>` +
+                    '<div class="qf-receipt-actions">' +
+                        '<span>Takip kaydı tarayıcınıza (localStorage) işlendi ve aşağıdaki tabloya eklendi.</span>' +
+                        '<a href="#sec-requests" class="bist-analyze-link">Son Gönderilen Taleplere Git →</a>' +
+                    '</div>';
                 if (window.lucide) lucide.createIcons();
+
+                const copyBtn = feedback.querySelector('#qfCopyReceiptCodeBtn');
+                if (copyBtn) {
+                    copyBtn.addEventListener('click', () => {
+                        const codeText = copyBtn.getAttribute('data-copy-code') || newItem.id;
+                        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                            navigator.clipboard.writeText(codeText).then(() => {
+                                copyBtn.textContent = 'Kopyalandı ✓';
+                                window.setTimeout(() => { copyBtn.textContent = 'Kopyala'; }, 1800);
+                            }).catch(() => {});
+                        }
+                    });
+                }
+                feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
 
-            window.showToast(`${newItem.id} numaralı analiz talebi kaydedildi.`, 'success');
+            window.showToast(`${newItem.id} numaralı analiz talebi oluşturuldu.`, 'success');
             requestForm.reset();
             if (riskRange && riskRangeVal) {
                 riskRange.value = 6;
                 riskRangeVal.textContent = '6 / 10 — Orta Risk (Dengeli)';
             }
+            updateNotesCounter();
         });
     }
 });

@@ -1,118 +1,119 @@
-# ⚡ QuantFlux — Algorithmic Risk Engine & Quantitative BIST Terminal (v3.2)
+# QuantFlux v3.2 — BIST-100 Quantitative Financial Terminal & AI Decision Support
 
-QuantFlux, Borsa İstanbul (BIST) şirketlerinin **Point-in-Time UFRS bilanço verilerini**, **Yahoo Finance (`yfinance`) gerçek günlük fiyat serilerini** ve **statsmodels ekonometrik motorlarını** tek bir FastAPI mimarisinde birleştiren tam yığın (full-stack) bir **Kantitatif Araştırma ve Risk Yönetim Terminali**dir.
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-quantflux.db-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20EvalOps-4285F4?style=flat-square&logo=google&logoColor=white)
+![Tests](https://img.shields.io/badge/Pytest-176%20Passed-2EA44F?style=flat-square&logo=pytest&logoColor=white)
 
-> **Akademik Değerlendirme ve Teknoloji Kullanımı Hakkında Bilgilendirme (Web Programlama Vize Projesi)**
->
-> Bu proje, Web Programlama dersi vize sınavı kapsamında hazırlanmıştır. Dersin öğretim elemanının **onayı ve izni doğrultusunda**, ödevin temelini oluşturan saf **HTML5, CSS3 ve JavaScript** yapısına ek olarak **Python (`backend/`)** ve **TypeScript / React şablonları (`docs/react_templates/`)** tamamlayıcı modüller olarak projede yer almaktadır.
->
-> - **Zorunlu Web Programlama Gereksinimleri (`pulsedata-ops/`):** Anasayfa dahil 4 bağlantılı HTML sayfası (`index.html`, `piyasalar.html`, `akademi.html`, `iletisim.html`), tutarlı menü ve tema sistemi (Dark/Light/Sepia), yerel resim (`<img>`), video (`<video>`), ses (`<audio>`), sıralanabilir/birleştirilmiş tablolar (`<table>`), gömülü çerçeveler (`<iframe>`) ve etkileşimli HTML5 form (`<form>`).
-> - **Bağımsız Çalışma Garantisi:** Web arayüzü (`pulsedata-ops/index.html`) istenirse sunucusuz doğrudan tarayıcıda açılabilir veya tekil FastAPI sunucusu üzerinden (`http://localhost:8000/`) canlı ekonometrik backend ile birlikte çalıştırılabilir.
-
----
-
-## 🏛️ Mimari ve Aktif Modüller
-
-1. **Tekilleştirilmiş FastAPI Sunucusu (`backend/fastapi_app.py`):**
-   - Tüm API uç noktalarını tek bir FastAPI uygulamasında toplar.
-   - Yalnızca `pulsedata-ops/` klasörünü güvenli `StaticFiles` olarak dışarı açar (`quantflux.db`, `backend/*.py` ve kök dizin dosyaları dışarıya kapalıdır).
-   - Dinamik UTC `/health` kontrolü ve güvenli CORS politikası (`ALLOWED_ORIGINS`) içerir.
-
-2. **Gerçek Pazar Verisi Boru Hattı (`backend/pipeline.py` & `yfinance`):**
-   - `yfinance` üzerinden BIST hisselerinin (`THYAO.IS`, `KCHOL.IS`, `AGHOL.IS`, `BERA.IS`, `PGSUS.IS`) ve benchmark `XU100.IS` endeksinin 2 yıllık günlük OHLCV verilerini çekerek SQLite `price_bars` tablosuna kaydeder (`POST /api/pipeline/sync-bist100`).
-
-3. **Point-in-Time Bilanço, Rasyo ve Skorlama Motorları (`backend/ratios.py`, `backend/scoring.py`, `backend/parser.py`):**
-   - CSV/XLS bilanço yükleme (`POST /api/financials/upload-csv`, 5 MB boyut sınırı, Türkçe sayı/tarih normalizasyonu ve SQLAlchemy ORM kaydı).
-   - Ara dönem gelir tablosu kalemleri için otomatik yıllıklandırma (örn. `2026/06` için 2x çarpan), zarar eden şirketlerde `F/K = N/A` (`None`).
-   - **Piotroski F-Score** (FAVÖK nakit akışı proxy şeffaflığı, hisse adedi eksikliğinde `crit_7 = unavailable` ve dinamik `max_score`) ve **Altman Z''-Score** (Gelişmekte Olan Piyasalar kalibrasyonu).
-
-4. **Ekonometrik Motorlar (`statsmodels`):**
-   - **Event Study CAPM OLS (`backend/event_study.py`):** SQLite `price_bars` ve `XU100` günlük getirileri üzerinde `[-120, -21]` pencerede gerçek `statsmodels.api.OLS` ($R_i = \alpha + \beta R_m$) kalibrasyonu ve yapılandırılabilir `[-t, +t]` olay penceresinde `AR`, `CAR`, `t-stat`, `p-value`.
-   - **Çok Faktörlü Regresyon & VIF (`backend/multifactor.py`):** `statsmodels.api.OLS` (Newey-West HAC / White HC1 / OLS) ve `variance_inflation_factor` ile iteratif `VIF > eşik` elemesi.
-   - **Deterministik Zaman Serisi Tahmini (`backend/forecasting.py`):** `ARIMA`, `ExponentialSmoothing` (Holt-Winters Damped Trend / Holt Trend), `adfuller` durağanlık testi ve analitik güven konisi (`GET /api/terminal/timeseries/{ticker}`).
-
-5. **Tekil What-If Stres Testi Motoru (`backend/stress_test.py`):**
-   - `GET /api/terminal/stress-test/{ticker}` ve `POST /api/stress-test` uç noktaları aynı kanonik aktarım modelini kullanır; döviz kuru, girdi maliyeti, faiz (bps) ve talep daralması şoklarının kâr/likidite etkisini ve Waterfall köprüsünü üretir.
-
-6. **Grounded AI Copilot (`backend/routers/copilot.py`):**
-   - `POST /api/copilot/chat` uç noktası aktif hissenin doğrulanmış metriklerini (F/K, ROE, Piotroski, Altman Z'', Event Study CAR, Stres Testi ve 30G tahmin) JSON bağlamı olarak toplar.
-   - Ortam değişkeninde `GEMINI_API_KEY` veya `OPENAI_API_KEY` tanımlıysa anti-halüsinasyon guardrail prompt ile LLM yanıtı üretir; anahtar yoksa aynı doğrulanmış verilerle deterministik analist yanıtı döner.
+**QuantFlux**, Borsa İstanbul (**BIST-100**) verilerini canlı işleyen; ekonometrik risk modelleme, sektörel kriz bulaşma simülasyonu, çoklu-ajan yapay zekâ kurulu, tarihsel portföy backtest motoru ve **EvalOps** sayısal doğrulama katmanını tek arayüzde birleştiren tam yığın (full-stack) bir finansal analiz ve karar destek terminalidir.
 
 ---
 
-## 📁 Proje Klasör Yapısı
+## Temel Özellikler ve İmza Modüller
+
+### 1. BIST-100 Kriz Domino Haritası (Makro Şok & Bulaşma Motoru)
+- 100 BIST şirketini ağırlıklı **Squarified Treemap** ısı haritası üzerinde canlı görüntüler.
+- **4 Makro Şok Kaldıracı:** USD/TRY Kur Şoku, Politika Faizi (bps), Enerji Maliyeti ve İç Talep değişimleriyle 5 hazır kriz senaryosu (Stagflasyon, Kur Şoku vb.) çalıştırır.
+- **2 Dalgalı Etki Modeli:** 1. Dalga doğrudan sektör/şirket duyarlılığını gerçek bilanço kaldıraç ve likidite oranlarıyla kalibre eder; 2. Dalga sektörler arası bulaşma matrisiyle (ör. Bankacılık → Holding / Sanayi) ikincil domino etkisini hesaplar.
+
+### 2. 3 Ajanlı Yatırım Kurulu (Multi-Agent Boardroom) & EvalOps
+- Tekil bir sohbet botu yerine **Değer & Büyüme Analisti (Boğa)**, **Risk & Stres Direktörü (Ayı)** ve **Baş Stratejist & EvalOps Hakemi** rollerinde üç uzman yapay zekâ ajanı 5 turluk canlı tartışma yürütür.
+- Canlı konsensüs ibresi, özel gündem/şok enjeksiyonu ve Markdown (`.md`) kurul tutanağı dışa aktarımı sunar.
+- **EvalOps Doğrulama Katmanı:** Yapay zekâ çıktılarındaki tüm sayısal ifadeleri veritabanındaki gerçek finansal metriklerle çapraz kontrol ederek halüsinasyonları engeller ve güvenilirlik skoru üretir.
+
+### 3. BIST Zaman Makinesi (Portföy Backtest & Yarış Motoru)
+- 1 ila 5 BIST hissesiyle özel ağırlıklı portföy (veya 4 hazır sepet) kurarak 6 ay, 1 yıl ve 2 yıllık dönemlerde **BIST-100 (`XU100`)** endeksine karşı gerçek tarihsel fiyatlarla yarıştırır.
+- **Al & Tut** veya **Aylık Dengeleme (Monthly Rebalance)** stratejileri, gerçek KAP bilanço açıklama olay işaretçileri, `-%15` Max Drawdown risk alarmı ve kurumsal karne (**CAGR, Sharpe, Sortino, MaxDD, Beta, Win Rate**) üretir.
+
+### 4. Agentic AI Copilot v2.0 (Arayüz Kontrollü Asistan)
+- BIST-100 tarama, çoklu şirket kıyaslama ve özel stres senaryolarını doğal dille yanıtlar.
+- **UI Aksiyon Tetikleme:** Stres testi sorularında yalnızca metin yanıtı üretmez; kullanıcının tek tıkıyla stres simülatörü sürgülerini canlı olarak uygulayabilir.
+- Canlı Gemini API erişimi olmadığında veya offline ortamda **deterministik yedek motorla** kesintisiz çalışmaya devam eder.
+
+### 5. Kapsamlı Bilanço, Risk ve 4 Sayfalık Portal Mimarisi
+- **Terminal (`index.html`):** Kârlılık & What-If şok simülatörü, Piotroski F-Score, Altman Z''-Score, CAPM Event Study (CAR) ve Student's t %99 VaR / CVaR risk analizleri, `⌘K` Komut Paleti, Dark / Light / Sepia tema desteği.
+- **Piyasalar (`piyasalar.html`):** 100 şirketlik canlı BIST tarayıcı, 24 ön yüklü popüler BIST-30 hissesi + anlık Yahoo Finance senkronizasyonu, sektörel risk ve çarpan matrisi.
+- **Medya & Akademi (`akademi.html`):** Finansal metrik ve ekonometrik formül rehberi.
+- **Analiz Talebi & İletişim (`iletisim.html`):** İletişim ve özel analiz talep arayüzü.
+
+---
+
+## Sistem Mimarisi
 
 ```text
-.
-├── backend/
-│   ├── fastapi_app.py          # Tekil FastAPI uygulaması ve güvenli StaticFiles mount
-│   ├── database.py             # SQLAlchemy Engine, SessionLocal ve init_db()
-│   ├── models.py               # FinancialStatement, PriceBar, ModelConfig ORM modelleri
-│   ├── company_data.py         # Paylaşılan BIST şirket varsayılanları ve bilanço erişimi
-│   ├── parser.py               # KAP/CSV/XLS ayrıştırıcı ve Türkçe sayı dönüştürücü
-│   ├── ratios.py               # Yıllıklandırılmış rasyo ve değerleme çarpanları motoru
-│   ├── scoring.py              # Piotroski F-Score & Altman Z''-Score motoru
-│   ├── stress_test.py          # Kanonik What-If makro stres testi motoru
-│   ├── pipeline.py             # yfinance BIST günlük OHLCV senkronizasyon motoru
-│   ├── event_study.py          # Gerçek CAPM OLS Event Study motoru (statsmodels)
-│   ├── multifactor.py          # Gerçek çok faktörlü OLS + VIF regresyon motoru
-│   ├── forecasting.py          # Deterministik ARIMA / Exponential Smoothing & ADF motoru
-│   ├── clustering.py           # RobustScaler + K-Means (k=4) sektör kümeleme
-│   ├── model_config.py         # SQLAlchemy tabanlı hiperparametre kalıcılığı
-│   └── routers/
-│       ├── financials.py       # /api/financials/* (CSV yükleme, PIT sorgular)
-│       ├── pipeline.py         # /api/pipeline/* (yfinance sync, durum, loglar)
-│       ├── terminal.py         # /api/terminal/* ve /api/model-configs/*
-│       └── copilot.py          # /api/copilot/chat (Grounded AI Copilot)
-├── pulsedata-ops/              # Ana web arayüzü (HTML5 / CSS3 / Vanilla JS / Chart.js / Plotly)
-│   ├── index.html              # Terminal anasayfası
-│   ├── piyasalar.html          # BIST karşılaştırma tabloları ve iframe modülü
-│   ├── akademi.html            # Medya, video/ses bültenleri ve formül rehberi
-│   ├── iletisim.html           # Analiz talebi HTML5 formu
-│   ├── css/style.css           # Tema ve responsive stiller
-│   └── js/                     # app.js, charts.js, data.js, i18n.js
-├── docs/react_templates/       # Arşivlenmiş referans TypeScript/React bileşen şablonları
-├── tests/                      # Otomatik pytest birim & entegrasyon test paketi
-├── requirements.txt            # Birleştirilmiş Python bağımlılıkları
-└── README.md
+┌──────────────────────────────────────────────────────────────────────┐
+│                   Frontend (pulsedata-ops/)                          │
+│  index.html · piyasalar.html · akademi.html · iletisim.html          │
+│  Vanilla JS (Modüler) · Chart.js · ⌘K Komut Paleti · 3 Tema          │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ REST API (/api/*)
+┌───────────────────────────────▼──────────────────────────────────────┐
+│                   Backend (FastAPI + Uvicorn)                        │
+│  • terminal.py (Overview, Risk, Domino Map, Boardroom, Time Machine) │
+│  • copilot/    (Gemini LLM + Deterministic Fallback + EvalOps Audit) │
+│  • pipeline.py (Canlı BIST / Yahoo Finance Veri Senkronizasyonu)     │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │ SQLAlchemy ORM
+┌───────────────────────────────▼──────────────────────────────────────┐
+│                   Veri Katmanı (SQLite)                              │
+│  quantflux.db (24 Hazır BIST-30 Bilançosu + BIST-100 Fiyat Serileri) │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Kurulum ve Çalıştırma
+## Kurulum ve Çalıştırma
 
-### 1. Sanal Ortam ve Bağımlılıklar
+### 1. Ortamı Hazırlama
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. (Opsiyonel) AI Copilot API Anahtarı
-Gerçek LLM analisti yanıtları için aşağıdaki değişkenlerden birini tanımlayabilirsiniz (tanımlanmazsa Copilot aynı doğrulanmış verilerle deterministik analist modunda çalışır):
+### 2. Ortam Değişkenleri (Opsiyonel — Canlı Gemini AI İçin)
 ```bash
-export GEMINI_API_KEY="your-gemini-api-key"
-# veya
-export OPENAI_API_KEY="your-openai-api-key"
+cp .env.example .env
 ```
+`.env` dosyası içine kendi `GEMINI_API_KEY` değerinizi girin. *(Anahtar girilmezse sistem yerleşik deterministik analiz motoruyla eksiksiz çalışır.)*
 
-### 3. FastAPI Sunucusunu Başlatın
+### 3. Sunucuyu Başlatma
 ```bash
-uvicorn backend.fastapi_app:app --reload --port 8000
+uvicorn backend.fastapi_app:app --host 127.0.0.1 --port 8000
 ```
+Tarayıcıdan **`http://127.0.0.1:8000`** adresine gidin.
 
-### 4. Uygulamaya ve API Dokümantasyonuna Erişin
-- **Web Terminali:** `http://localhost:8000/`
-- **Swagger / OpenAPI:** `http://localhost:8000/docs`
-- **Sağlık Kontrolü:** `http://localhost:8000/health`
-- **Gerçek BIST Fiyat Senkronizasyonu:** `POST http://localhost:8000/api/pipeline/sync-bist100`
+*(Opsiyonel: Uzak cihazdan geçici HTTPS erişimi ile sunum yapmak için `./start_sunum.sh` scripti `cloudflared` veya `localhost.run` üzerinden otomatik tünel başlatır.)*
 
----
-
-## 🧪 Otomatik Test Paketi (`pytest`)
-
-CSV ayrıştırıcı, rasyo/yıllıklandırma, Piotroski & Altman Z'', stres testi tutarlılığı, güvenlik sınırları, ekonometrik uç noktalar ve Grounded AI Copilot testlerini çalıştırmak için:
-
+### 4. Otomatik Test Paketi
 ```bash
 pytest -v
 ```
+Kapsam: Backend finansal hesaplamalar, Kriz Domino motoru, 3 Ajanlı Yatırım Kurulu, Zaman Makinesi backtest motoru, AI Copilot/EvalOps doğrulaması ve HTTPS tünel uyumluluk testleri (**176 passed**).
+
+---
+
+## Ekran Görüntüleri
+
+*(Proje arayüzünden alınan ekran görüntüleri `docs/screenshots/` klasörüne veya tanıtım videosunun son bölümüne eklenmiştir.)*
+
+| Modül | Açıklama |
+| :--- | :--- |
+| **Kriz Domino Haritası** | 100 BIST şirketi üzerinde 2 dalgalı makro şok simülasyonu |
+| **Şirket Genel Bakış** | Gerçek bilanço KPI'ları, trend projeksiyonları ve What-If sürgüleri |
+| **Yatırım Kurulu (AI)** | 3 uzman ajan tartışması, konsensüs ibresi ve EvalOps doğrulama mührü |
+| **BIST Zaman Makinesi** | Seçili portföyün BIST-100 endeksine karşı tarihsel getiri yarışı |
+
+---
+
+## Yol Haritası (v4.0)
+- **Heterojen Çoklu-LLM Konseyi:** Yatırım Kurulu'nda 3 farklı model ailesinin (DeepSeek Risk, GPT Değerleme, Gemini EvalOps Hakemi) çapraz tartışması ve model yanlılığı kıyaslaması.
+- **Kalıcı İzleme Listesi & Yan Yana Hisse Kıyaslama:** Kişiselleştirilmiş Watchlist ve radar grafikli Head-to-Head kıyas paneli.
+- **Konteyner & Bulut Dağıtımı:** Docker ile tek tıkla bulut ortamına (Hugging Face Spaces / Render) kurulum.
+
+---
+
+## Geliştirici
+
+**Bera Nur Yolcu** — Akdeniz Üniversitesi, Yönetim Bilişim Sistemleri

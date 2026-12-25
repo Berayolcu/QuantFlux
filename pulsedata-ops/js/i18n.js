@@ -1,6 +1,6 @@
 const translations = {
     tr: {
-        "nav_overview": "Genel Bakış (Terminal)",
+        "nav_overview": "Genel Bakış",
         "nav_timeseries": "Zaman Serisi & Tahmin",
         "nav_risk": "Risk & Portföy (VaR)",
         "nav_pipeline": "Büyük Veri Akışı",
@@ -78,7 +78,7 @@ const translations = {
 
         // New Navigation
         "nav_fundamental": "Bilanço & Temel Analiz",
-        "nav_eventstudy": "Event Study (Bilanço Sürprizi)",
+        "nav_eventstudy": "Event Study",
         "nav_multifactor": "Çok Faktörlü Regresyon",
 
         // Fundamental Analysis
@@ -150,7 +150,7 @@ const translations = {
         "settings_btn_reset": "Varsayılanlara Sıfırla",
         "settings_btn_test": "FastAPI Bağlantısını Test Et",
 
-        "ai_status": "Copilot Online",
+        "ai_status": "Online",
         "ai_title": "QuantFlux AI",
         "ai_role": "Finansal Stratejist & Kantitatif Copilot",
         "ai_pill1": "Aktif şirket bilançosunu özetle",
@@ -159,10 +159,10 @@ const translations = {
         "ai_placeholder": "Kantitatif bir soru sorun..."
     },
     en: {
-        "nav_overview": "Overview (Terminal)",
+        "nav_overview": "Overview",
         "nav_timeseries": "Time Series & Forecast",
         "nav_risk": "Risk & Portfolio (VaR)",
-        "nav_pipeline": "Big Data Stream (LIVE)",
+        "nav_pipeline": "Big Data Stream",
         "nav_stress": "Stress Test (What-If)",
         "nav_settings": "Model Settings",
         "title_overview": "Portfolio & Risk Terminal",
@@ -237,7 +237,7 @@ const translations = {
 
         // New Navigation (EN)
         "nav_fundamental": "Balance Sheet & Fundamental",
-        "nav_eventstudy": "Event Study (Earnings Surprise)",
+        "nav_eventstudy": "Event Study",
         "nav_multifactor": "Multi-Factor Regression",
 
         // Fundamental Analysis (EN)
@@ -309,7 +309,7 @@ const translations = {
         "settings_btn_reset": "Reset to Defaults",
         "settings_btn_test": "Test FastAPI Connection",
 
-        "ai_status": "Copilot Online",
+        "ai_status": "Online",
         "ai_title": "QuantFlux AI",
         "ai_role": "Financial Strategist & Quant Copilot",
         "ai_pill1": "Summarize active company balance sheet",

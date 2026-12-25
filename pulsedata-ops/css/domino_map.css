@@ -3,33 +3,37 @@
    Modular Stylesheet — Supports dark, light, and sepia themes
    ========================================================================== */
 
-/* Sidebar glowing badge for Kriz Domino Haritası */
+/* Quiet single-tone micro-tag for Kriz Domino Haritası */
 .domino-nav-badge {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 999px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #fff;
-    background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%);
-    box-shadow: 0 0 12px rgba(244, 63, 94, 0.45);
-    animation: dominoBadgePulse 2.4s ease-in-out infinite;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-light);
     flex-shrink: 0;
 }
 
-@keyframes dominoBadgePulse {
-    0%, 100% {
-        box-shadow: 0 0 8px rgba(244, 63, 94, 0.4);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 16px rgba(245, 158, 11, 0.65);
-        transform: scale(1.04);
-    }
+.nav-item.active .domino-nav-badge {
+    color: var(--color-cyan);
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.28);
+}
+
+[data-theme="light"] .domino-nav-badge {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+}
+
+[data-theme="sepia"] .domino-nav-badge {
+    background: #efe4ca;
+    border-color: #d9cbb0;
 }
 
 /* View Container Spacing */
@@ -86,11 +90,10 @@
 }
 
 .domino-mode-dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 8px currentColor;
 }
 
 .domino-header-meta {
@@ -117,13 +120,13 @@
    Layer 1: Makro Kriz Komuta Çubuğu (Glassmorphism Console)
    ========================================================================== */
 .domino-command-console {
-    padding: 18px 20px;
+    padding: 16px 18px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     border: 1px solid var(--border-light);
-    background: linear-gradient(145deg, rgba(24, 24, 27, 0.88) 0%, rgba(15, 23, 42, 0.78) 100%);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    background: var(--bg-glass);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .domino-presets-bar {
@@ -166,16 +169,16 @@
 }
 
 .domino-preset-btn.active {
-    background: linear-gradient(135deg, rgba(244, 63, 94, 0.24) 0%, rgba(245, 158, 11, 0.2) 100%);
-    border-color: rgba(244, 63, 94, 0.75);
-    color: #fff;
-    box-shadow: 0 0 16px rgba(244, 63, 94, 0.28);
+    background: rgba(244, 63, 94, 0.14);
+    border-color: rgba(244, 63, 94, 0.5);
+    color: var(--text-primary);
+    box-shadow: none;
 }
 
 .domino-preset-btn.preset-rally.active {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.26) 0%, rgba(6, 182, 212, 0.22) 100%);
-    border-color: rgba(16, 185, 129, 0.8);
-    box-shadow: 0 0 16px rgba(16, 185, 129, 0.28);
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.52);
+    box-shadow: none;
 }
 
 .domino-reset-btn {
@@ -287,27 +290,27 @@
 .domino-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: #22d3ee;
-    border: 2px solid #09090b;
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+    background: var(--color-cyan);
+    border: 2px solid var(--bg-panel);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     cursor: pointer;
     transition: transform 0.15s ease;
 }
 
 .domino-range::-webkit-slider-thumb:hover {
-    transform: scale(1.18);
+    transform: scale(1.12);
 }
 
 .domino-range::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: #22d3ee;
-    border: 2px solid #09090b;
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+    background: var(--color-cyan);
+    border: 2px solid var(--bg-panel);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     cursor: pointer;
 }
 
@@ -476,13 +479,13 @@
 }
 
 .domino-index-impact-val.is-pos {
-    color: #34d399;
-    text-shadow: 0 0 22px rgba(16, 185, 129, 0.42);
+    color: var(--color-emerald);
+    text-shadow: none;
 }
 
 .domino-index-impact-val.is-neg {
-    color: #fb7185;
-    text-shadow: 0 0 22px rgba(244, 63, 94, 0.42);
+    color: var(--color-rose);
+    text-shadow: none;
 }
 
 .domino-index-impact-val.is-flat {
@@ -583,25 +586,24 @@
 }
 
 .domino-mover-chip.loser {
-    background: rgba(244, 63, 94, 0.16);
-    border-color: rgba(244, 63, 94, 0.48);
-    color: #fda4af;
-    box-shadow: 0 0 12px rgba(244, 63, 94, 0.18);
+    background: rgba(244, 63, 94, 0.11);
+    border-color: rgba(244, 63, 94, 0.32);
+    color: #fb7185;
+    box-shadow: none;
 }
 
 .domino-mover-chip.winner {
-    background: rgba(16, 185, 129, 0.16);
-    border-color: rgba(16, 185, 129, 0.48);
-    color: #6ee7b7;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.18);
+    background: rgba(16, 185, 129, 0.11);
+    border-color: rgba(16, 185, 129, 0.32);
+    color: #34d399;
+    box-shadow: none;
 }
 
 .domino-chip-dot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: currentColor;
-    animation: dominoChipPulse 2s ease-in-out infinite;
 }
 
 @keyframes dominoChipPulse {
@@ -1343,10 +1345,10 @@
 }
 
 .domino-replay-btn:hover {
-    background: rgba(245, 158, 11, 0.24);
-    border-color: #fbbf24;
+    background: rgba(245, 158, 11, 0.2);
+    border-color: rgba(245, 158, 11, 0.65);
     transform: translateY(-1px);
-    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+    box-shadow: none;
 }
 
 .domino-replay-btn.is-playing {
@@ -1520,9 +1522,9 @@
     margin-top: 4px;
     padding: 16px 18px;
     border-radius: 12px;
-    border: 1px solid rgba(34, 211, 238, 0.38);
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(24, 24, 27, 0.92) 100%);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--border-color);
+    background: var(--bg-panel);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     animation: dominoDrawerIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1698,27 +1700,27 @@
 }
 
 .domino-dc-btn-primary {
-    border: 1px solid rgba(6, 182, 212, 0.65);
-    background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    background: var(--color-cyan);
     color: #061019;
-    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
+    box-shadow: none;
 }
 
 .domino-dc-btn-primary:hover {
-    filter: brightness(1.08);
+    filter: brightness(1.06);
     transform: translateY(-1px);
 }
 
 .domino-dc-btn-copilot {
-    border: 1px solid rgba(139, 92, 246, 0.55);
-    background: rgba(99, 102, 241, 0.16);
-    color: #c4b5fd;
+    border: 1px solid rgba(6, 182, 212, 0.32);
+    background: rgba(6, 182, 212, 0.09);
+    color: var(--color-cyan);
 }
 
 .domino-dc-btn-copilot:hover {
-    background: rgba(99, 102, 241, 0.28);
-    border-color: #a78bfa;
-    color: #fff;
+    background: rgba(6, 182, 212, 0.18);
+    border-color: var(--color-cyan);
+    color: var(--text-primary);
     transform: translateY(-1px);
 }
 

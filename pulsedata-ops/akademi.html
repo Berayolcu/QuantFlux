@@ -3,82 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QuantFlux | Medya &amp; Kantitatif Akademi (Video, Ses, Galeri)</title>
+    <title>QuantFlux | Kantitatif Finans Akademisi &amp; Medya</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="css/style.css?v=20261209">
-    <link rel="stylesheet" href="css/portal.css?v=20261209">
-    <link rel="stylesheet" href="css/fx.css?v=20261209">
+    <link rel="stylesheet" href="css/style.css?v=20261210">
+    <link rel="stylesheet" href="css/portal.css?v=20261210">
+    <link rel="stylesheet" href="css/fx.css?v=20261210">
+    <link rel="stylesheet" href="css/watchlist_compare.css?v=20261225">
 </head>
 <body data-theme="dark">
 
     <div class="layout">
-        <!-- Sidebar -->
-        <aside class="sidebar">
+        <!-- Sidebar (Section Navigation Only) -->
+        <aside class="sidebar" id="qfSidebar">
             <div class="sidebar-header">
-                <div class="logo">
-                    <i data-lucide="activity" class="text-cyan"></i>
-                    <span>QuantFlux</span>
+                <div class="sidebar-brand-row">
+                    <a href="index.html" class="logo" style="text-decoration:none; color:inherit;">
+                        <i data-lucide="activity" class="text-cyan"></i>
+                        <span class="sidebar-brand-text">QuantFlux</span>
+                    </a>
+                    <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Kenar çubuğunu daralt / genişlet" aria-label="Kenar çubuğunu daralt" aria-expanded="true">
+                        <i data-lucide="panel-left-close"></i>
+                    </button>
                 </div>
-                <div style="font-size:0.65rem; color:var(--text-muted); margin-top:4px; margin-left:2px; letter-spacing:0.05em;">Algorithmic Risk Engine &amp; Big Data Stream (v3.2)</div>
+                <div class="sidebar-tagline">Quantitative Risk Terminal</div>
             </div>
 
-            <nav class="sidebar-nav" aria-label="Ana Site Menüsü">
-                <span class="nav-section-title">SİTE SAYFALARI (4 SAYFA)</span>
-
-                <a href="index.html" class="nav-item">
-                    <i data-lucide="layout-dashboard"></i>
-                    <span>Anasayfa (Terminal)</span>
-                    <span class="page-num-pill">01</span>
-                </a>
-                <a href="piyasalar.html" class="nav-item">
-                    <i data-lucide="table-2"></i>
-                    <span>Piyasalar &amp; Tablolar</span>
-                    <span class="page-num-pill">02</span>
-                </a>
-                <a href="akademi.html" class="nav-item active" aria-current="page">
-                    <i data-lucide="play-circle"></i>
-                    <span>Medya &amp; Akademi</span>
-                    <span class="page-num-pill">03</span>
-                </a>
-                <a href="iletisim.html" class="nav-item">
-                    <i data-lucide="mail-check"></i>
-                    <span>Analiz Talebi &amp; İletişim</span>
-                    <span class="page-num-pill">04</span>
-                </a>
-
-                <span class="nav-section-title" style="margin-top: 16px;">MEDYA BÖLÜMLERİ</span>
-                <a href="#sec-video" class="nav-item">
+            <nav class="sidebar-nav" aria-label="Akademi Bölüm Menüsü">
+                <span class="nav-section-title">AKADEMİ BÖLÜMLERİ</span>
+                <a href="#sec-video" class="nav-item active" title="Tanıtım Videosu">
                     <i data-lucide="film"></i>
-                    <span>Tanıtım Videosu (&lt;video&gt;)</span>
+                    <span class="nav-label">Tanıtım Videosu</span>
                 </a>
-                <a href="#sec-audio" class="nav-item">
+                <a href="#sec-audio" class="nav-item" title="Sesli Bültenler">
                     <i data-lucide="headphones"></i>
-                    <span>Sesli Bültenler (&lt;audio&gt;)</span>
+                    <span class="nav-label">Sesli Bültenler</span>
                 </a>
-                <a href="#sec-gallery" class="nav-item">
+                <a href="#sec-gallery" class="nav-item" title="Görsel Galeri">
                     <i data-lucide="image"></i>
-                    <span>Görsel Galeri (&lt;img&gt;)</span>
+                    <span class="nav-label">Görsel Galeri</span>
                 </a>
-                <a href="#sec-formulas" class="nav-item">
+                <a href="#sec-formulas" class="nav-item" title="Formül Rehberi">
                     <i data-lucide="book-open"></i>
-                    <span>Formül Çerçevesi (&lt;iframe&gt;)</span>
+                    <span class="nav-label">Formül Rehberi</span>
                 </a>
+                <button type="button" class="nav-item nav-item--action" id="qfOpenCompareSidebarBtn" title="İki Hisseyi Yan Yana Kıyasla">
+                    <i data-lucide="git-compare-arrows"></i>
+                    <span class="nav-label">Hisse Kıyasla</span>
+                    <span class="qf-compare-nav-badge">VS</span>
+                </button>
+                <div class="qf-watchlist-panel" id="qfSidebarWatchlist" aria-label="Takip Listem"></div>
             </nav>
 
             <div class="sidebar-footer">
-                <div class="preferences" style="display: flex; gap: 8px; margin-bottom: 12px;">
-                    <select id="themeSelector" class="dark-select" aria-label="Tema Seçici" style="flex: 1; font-size: 0.75rem; padding: 6px; border-radius: 4px;">
-                        <option value="dark" selected>Dark Mode</option>
-                        <option value="light">Light Mode</option>
-                        <option value="sepia">Sepia Mode</option>
-                    </select>
-                </div>
                 <div class="user-profile">
-                    <img src="https://ui-avatars.com/api/?name=Bera+Yolcu&background=09090b&color=06b6d4" alt="Bera Yolcu">
+                    <img src="https://ui-avatars.com/api/?name=Bera+Yolcu&background=111318&color=06b6d4" alt="Bera Yolcu">
                     <div class="user-info">
                         <span class="user-name">Bera Yolcu</span>
-                        <span class="user-role">Quantitative Analyst / DS</span>
+                        <span class="user-role">Quantitative Analyst</span>
                     </div>
                 </div>
             </div>
@@ -86,17 +68,65 @@
 
         <!-- Main Content -->
         <main class="main-content">
-            <!-- Top Header -->
-            <header class="top-header">
-                <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
-                    <a href="index.html" class="portal-topnav-link"><i data-lucide="layout-dashboard"></i> Anasayfa</a>
-                    <a href="piyasalar.html" class="portal-topnav-link"><i data-lucide="table-2"></i> Piyasalar</a>
-                    <a href="akademi.html" class="portal-topnav-link active"><i data-lucide="play-circle"></i> Medya &amp; Akademi</a>
-                    <a href="iletisim.html" class="portal-topnav-link"><i data-lucide="mail-check"></i> İletişim &amp; Form</a>
-                </nav>
-                <div class="header-actions">
-                    <span class="badge-live-cyan"><i data-lucide="sparkles" style="width:13px;"></i> Multimedya Merkezi</span>
-                    <a href="index.html" class="btn btn-primary" style="text-decoration:none;">
+            <!-- Top Header (Single Unified Global Row) -->
+            <header class="top-header top-header--global">
+                <div class="top-header-left">
+                    <button type="button" class="icon-btn qf-header-ghost-btn qf-sidebar-open-btn" id="mobileSidebarBtn" title="Menüyü Aç / Genişlet" aria-label="Menüyü Aç">
+                        <i data-lucide="panel-left-open"></i>
+                    </button>
+                    <nav class="portal-topnav" aria-label="Üst Sayfa Menüsü">
+                        <a href="index.html" class="portal-topnav-link">Terminal</a>
+                        <a href="piyasalar.html" class="portal-topnav-link">Piyasalar</a>
+                        <a href="akademi.html" class="portal-topnav-link active" aria-current="page">Akademi</a>
+                        <a href="iletisim.html" class="portal-topnav-link">İletişim</a>
+                    </nav>
+                </div>
+                <div class="header-actions header-global-actions">
+                    <button type="button" class="icon-btn qf-header-ghost-btn qf-ticker-restore-btn" id="qfTickerToggleBtn" title="BIST-30 akış şeridini aç" aria-label="BIST-30 akış şeridini aç">
+                        <i data-lucide="activity"></i>
+                    </button>
+                    <button type="button" class="qf-header-pill-btn qf-header-ghost-btn" id="qfCmdPaletteBtn" title="Komut Paleti &amp; BIST-100 Arama (⌘K / Ctrl+K)" aria-label="Komut Paleti">
+                        <i data-lucide="search" class="qf-cmd-icon"></i>
+                        <kbd class="qf-kbd-badge">⌘K</kbd>
+                    </button>
+                    <select id="themeSelector" class="qf-compact-select" aria-label="Tema Seçici" title="Tema">
+                        <option value="dark" selected>Koyu</option>
+                        <option value="light">Açık</option>
+                        <option value="sepia">Sepya</option>
+                    </select>
+                    <div class="qf-popover-wrap">
+                        <button type="button" class="icon-btn qf-header-ghost-btn" id="qfDisplayMenuBtn" title="Görünüm Ayarları (BIST Şeridi, FX)" aria-label="Görünüm Ayarları" aria-expanded="false">
+                            <i data-lucide="sliders-horizontal"></i>
+                        </button>
+                        <div class="qf-header-popover qf-display-popover" id="qfDisplayPopover" role="menu" aria-label="Görünüm ve Araçlar">
+                            <div class="qf-popover-head">Görünüm &amp; Arayüz</div>
+                            <div class="qf-popover-body">
+                                <label class="qf-toggle-row">
+                                    <span class="qf-toggle-meta">
+                                        <strong>BIST-30 Akış Şeridi</strong>
+                                        <small>Üst piyasa bandını göster</small>
+                                    </span>
+                                    <input type="checkbox" id="qfTickerVisibleToggle" checked>
+                                </label>
+                                <label class="qf-toggle-row">
+                                    <span class="qf-toggle-meta">
+                                        <strong>Akışı Duraklat</strong>
+                                        <small>BIST şeridi kaymasını durdur</small>
+                                    </span>
+                                    <input type="checkbox" id="qfTickerPauseToggle">
+                                </label>
+                                <label class="qf-toggle-row">
+                                    <span class="qf-toggle-meta">
+                                        <strong>Ortam Efektleri (FX)</strong>
+                                        <small>Arka plan dokusu ve ışık</small>
+                                    </span>
+                                    <input type="checkbox" id="qfFxEnabledToggle" checked>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="header-v-divider" aria-hidden="true"></span>
+                    <a href="index.html" class="btn btn-primary header-cta-btn" style="text-decoration:none;">
                         <i data-lucide="terminal"></i> Terminali Aç
                     </a>
                 </div>
@@ -108,9 +138,9 @@
                     <img src="media/kantitatif-akademi.jpg" alt="QuantFlux Kantitatif Akademi ve Multimedya Merkezi">
                     <div class="portal-hero-overlay">
                         <div>
-                            <span class="badge-live-cyan" style="margin-bottom:10px;">SAYFA 3 / 4 · VİDEO, SES, RESİM GALERİSİ &amp; ÇERÇEVE</span>
+                            <span class="qf-hero-kicker">KANTİTATİF FİNANS AKADEMİSİ</span>
                             <h1>Medya &amp; Kantitatif Finans Akademisi</h1>
-                            <p>QuantFlux platformunun tanıtım videosunu izleyin, piyasa bülteni ses kayıtlarını dinleyin, yüksek çözünürlüklü mimari görselleri ve gömülü ekonometri formül çerçevesini inceleyin.</p>
+                            <p>QuantFlux platformunun tanıtım videosunu izleyin, piyasa bülteni ses kayıtlarını dinleyin, mimari görselleri ve ekonometri formül rehberini inceleyin.</p>
                         </div>
                     </div>
                 </section>
@@ -121,10 +151,10 @@
                     <section id="sec-video" class="chart-card glass">
                         <div class="chart-header" style="margin-bottom:14px;">
                             <h2 style="display:flex; align-items:center; gap:8px;">
-                                <i data-lucide="film" class="text-cyan" style="width:20px;"></i>
-                                QuantFlux Terminal Tanıtım Videosu (&lt;video&gt;)
+                                <i data-lucide="film" class="text-cyan" style="width:18px;"></i>
+                                QuantFlux Terminal Tanıtım Videosu
                             </h2>
-                            <p>1280×720 HD (H.264 MP4) — BIST kantitatif akışı, Piotroski &amp; Altman skorlama ve Event Study sunumu.</p>
+                            <p>1280×720 HD — BIST kantitatif akışı, Piotroski &amp; Altman skorlama ve Event Study sunumu.</p>
                         </div>
 
                         <video
@@ -159,12 +189,12 @@
                     <!-- HTML5 Audio Section -->
                     <section id="sec-audio" class="glass audio-card">
                         <div>
-                            <h2 style="font-size:1.1rem; font-weight:600; display:flex; align-items:center; gap:8px;">
-                                <i data-lucide="headphones" class="text-emerald" style="width:20px;"></i>
-                                Sesli Piyasa Bülteni &amp; Sinyal Akustiği (&lt;audio&gt;)
+                            <h2 style="font-size:1.08rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="headphones" class="text-cyan" style="width:18px;"></i>
+                                Sesli Piyasa Bülteni &amp; Sinyal Akustiği
                             </h2>
                             <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:4px;">
-                                Yerel yüksek kaliteli ses dosyaları tarayıcıda doğrudan oynatılabilir.
+                                Piyasa açılış bültenleri ve referans bildirim seslerini doğrudan tarayıcıda dinleyin.
                             </p>
                         </div>
 
@@ -202,12 +232,12 @@
                     </section>
                 </div>
 
-                <!-- Image Gallery Section (Resim) -->
+                <!-- Image Gallery Section -->
                 <section id="sec-gallery" class="glass" style="padding:24px;">
                     <div style="margin-bottom:18px;">
-                        <h2 style="font-size:1.15rem; font-weight:600; display:flex; align-items:center; gap:8px;">
-                            <i data-lucide="image" class="text-cyan" style="width:20px;"></i>
-                            QuantFlux Görsel Galerisi (&lt;img&gt; &amp; &lt;figure&gt;)
+                        <h2 style="font-size:1.08rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                            <i data-lucide="image" class="text-cyan" style="width:18px;"></i>
+                            QuantFlux Görsel Galerisi
                         </h2>
                         <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:4px;">Büyütmek için herhangi bir görsel kartına tıklayabilirsiniz.</p>
                     </div>
@@ -239,23 +269,23 @@
                     </div>
                 </section>
 
-                <!-- Embedded Iframe Formula Guide (Çerçeve) -->
+                <!-- Embedded Iframe Formula Guide -->
                 <section id="sec-formulas" class="iframe-wrapper glass">
                     <div class="iframe-toolbar">
                         <div>
-                            <h2 style="font-size:1.15rem; font-weight:600; display:flex; align-items:center; gap:8px;">
-                                <i data-lucide="book-open" class="text-emerald" style="width:20px;"></i>
-                                Ekonometri &amp; Kantitatif Formül Rehberi Çerçevesi (&lt;iframe&gt;)
+                            <h2 style="font-size:1.08rem; font-weight:600; display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="book-open" class="text-cyan" style="width:18px;"></i>
+                                Ekonometri &amp; Kantitatif Formül Rehberi
                             </h2>
                             <p style="font-size:0.82rem; color:var(--text-secondary); margin-top:4px;">
-                                Projede kullanılan akademik finansal modellerin matematiksel formülleri gömülü çerçeve içerisinde sunulmaktadır.
+                                Platformda kullanılan akademik finansal modellerin matematiksel formülleri ve eşik değerleri.
                             </p>
                         </div>
-                        <span class="badge-live-green">4 Temel Akademik Model</span>
+                        <span class="qf-muted-chip">4 Akademik Model</span>
                     </div>
 
                     <iframe
-                        class="portal-iframe"
+                        class="portal-iframe portal-iframe--formulas"
                         src="frames/formul-rehberi.html"
                         title="Kantitatif Ekonometri Formül Rehberi Çerçevesi"
                         loading="lazy">
@@ -266,13 +296,13 @@
             <!-- Unified Site Footer -->
             <footer class="portal-footer">
                 <div>
-                    <strong style="color:var(--text-primary);">QuantFlux v3.2</strong> · Web Programlama Vize Projesi (Bera Yolcu) · 2026
+                    <strong style="color:var(--text-primary);">QuantFlux</strong> · Quantitative BIST Analytics &amp; Risk Terminal · Bera Yolcu
                 </div>
                 <nav class="portal-footer-links" aria-label="Alt Sayfa Bağlantıları">
-                    <a href="index.html">01. Anasayfa</a>
-                    <a href="piyasalar.html">02. Piyasalar</a>
-                    <a href="akademi.html" style="color:var(--color-cyan);">03. Medya &amp; Akademi</a>
-                    <a href="iletisim.html">04. İletişim &amp; Form</a>
+                    <a href="index.html">Terminal</a>
+                    <a href="piyasalar.html">Piyasalar</a>
+                    <a href="akademi.html" style="color:var(--color-cyan);">Akademi</a>
+                    <a href="iletisim.html">İletişim</a>
                 </nav>
             </footer>
         </main>
@@ -290,7 +320,9 @@
     </div>
 
     <div class="toast-container" id="toastContainer"></div>
-    <script src="js/portal.js?v=20261209"></script>
-    <script src="js/fx.js?v=20261209"></script>
+    <script src="js/bist100_data.js?v=20261210"></script>
+    <script src="js/portal.js?v=20261210"></script>
+    <script src="js/fx.js?v=20261210"></script>
+    <script src="js/watchlist_compare.js?v=20261225"></script>
 </body>
 </html>
